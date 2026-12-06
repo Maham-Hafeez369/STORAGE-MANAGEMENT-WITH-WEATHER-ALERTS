@@ -1,0 +1,9 @@
+<CodeBlock language="gitignore">
+bin/
+.vs/
+.vscode/
+
+
+
+appsettings.Development.json
+</CodeBlock>
