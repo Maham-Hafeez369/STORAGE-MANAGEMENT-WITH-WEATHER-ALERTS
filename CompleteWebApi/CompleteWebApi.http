@@ -1,0 +1,6 @@
+@CompleteWebApi_HostAddress = http://localhost:5182
+
+GET {{CompleteWebApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
