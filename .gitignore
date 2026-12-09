@@ -1,0 +1,6 @@
+procedure.txt
+CompleteWebApi/bin/
+CompleteWebApi/obj/
+.vscode/
+CompleteWebApi/appsettings.Development.json
+CompleteWebApi/secrets.json
