@@ -1,0 +1,21 @@
+After an online meeting Joined and disscussed by "Maham Hafeez" and "Nabila Fatima" our group have decided to make the following changes in our design file of DB named "ColdStorage_ERD.drawio"
+
+
+1. In the previous design we were thinking to handle the following things by Alert and AlertRule entities.
+                 ------------Alert of Internal enviroment of Room
+                 ------------Alert of External enviroment of Location
+                 ------------Alert of Any failure in devices like sensors of rooms
+                 ------------Alert of Any failure in fetching the weather from weather 
+
+    But now we will
+                --------------Make a seprate entity of Alert to generate the Alert for internal enviroment of the Room for the Room operator of specifuc Room
+                --------------Makea seprate entity of Notification to Notify only Location Manager about the external enviroment variation.
+                --------------Failure in fetching data from room sensors or any other device and from weather API will be handled as exceptions in Exception handing layer
+
+
+
+
+2. The product can be assigned only to a room if ( LTp <= LTr && UTp >=UTr ) and hence the relationship of Alert entity will be only with Room not with the product stored in Room
+
+
+3. We have decided to inherit two entities named " Area Manger" and "Room Operator" from the entity "User". The "Area Manager" will have a forign key of Location's ID while an "Room Operator" will have a forign key of StorageRoom's ID. And hence we may remove entity named "Role". And the entity named "UserLocation" will completed removed as it has no use
