@@ -1,0 +1,39 @@
+Functionality for  Admnistrator:
+                Create locations
+                Delete locations by ID  (if it has no dependant relationship or history assoicted otherwise deactivate)
+                Update locations by ID
+                Get locations list
+                Get location by ID
+                Activate location
+                Deactivate location
+                Filter active/inactive locations
+                Get rooms by location
+
+Functionality for Location Manager:
+                Create Rooms
+                Delete Rooms by ID (if it has no dependant relationship or history assoicted otherwise deactivate)
+                Update Rooms by ID
+                Get Rooms list
+                Get Rooms by ID
+                Activate Room
+                Deactivate Room
+                Get rooms by operational status
+                Search rooms by name
+
+
+
+Functionality for Room Operator:
+                Add Products in Room with quantity
+                Move product out of Room
+                Delete Products by ID (if it has no dependant relationship or history assoicted otherwise deactivate)
+                Update Products by ID
+                Get Products list
+                Get Products by ID
+                Get total available space in Room
+                Get occupied space in Room
+                Get current stock of a product in a room
+                Get stock movement history
+
+                
+
+
