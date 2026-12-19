@@ -12,14 +12,14 @@ USE ColdStoreDB;
 -- ------------------------------------------------------------
 -- Users and roles
 -- ------------------------------------------------------------
-CREATE TABLE `Role` (
+CREATE TABLE IF NOT EXISTS `Role` (
   RoleId      INT AUTO_INCREMENT PRIMARY KEY,
   RoleName    VARCHAR(50)  NOT NULL,
   Description VARCHAR(255) NULL,
   CONSTRAINT UQ_Role_RoleName UNIQUE (RoleName)
 ) ENGINE=InnoDB;
 
-CREATE TABLE `User` (
+CREATE TABLE IF NOT EXISTS `User` (
   UserId       INT AUTO_INCREMENT PRIMARY KEY,
   FullName     VARCHAR(100) NOT NULL,
   Email        VARCHAR(150) NOT NULL,
@@ -35,7 +35,7 @@ CREATE TABLE `User` (
 -- ------------------------------------------------------------
 -- Locations and rooms
 -- ------------------------------------------------------------
-CREATE TABLE Location (
+CREATE TABLE IF NOT EXISTS Location (
   LocationId      INT AUTO_INCREMENT PRIMARY KEY,
   CityName        VARCHAR(100) NOT NULL,
   Country         VARCHAR(100) NOT NULL,
@@ -48,15 +48,9 @@ CREATE TABLE Location (
   CONSTRAINT CK_Location_Lon CHECK (Longitude BETWEEN -180 AND 180)
 ) ENGINE=InnoDB;
 
-CREATE TABLE UserLocation (
-  UserId     INT NOT NULL,
-  LocationId INT NOT NULL,
-  PRIMARY KEY (UserId, LocationId),
-  CONSTRAINT FK_UserLocation_User     FOREIGN KEY (UserId)     REFERENCES `User` (UserId),
-  CONSTRAINT FK_UserLocation_Location FOREIGN KEY (LocationId) REFERENCES Location (LocationId)
-) ENGINE=InnoDB;
 
-CREATE TABLE StorageRoom (
+
+CREATE TABLE IF NOT EXISTS StorageRoom (
   RoomId            INT AUTO_INCREMENT PRIMARY KEY,
   LocationId        INT          NOT NULL,
   RoomName          VARCHAR(100) NOT NULL,
@@ -70,7 +64,7 @@ CREATE TABLE StorageRoom (
   CONSTRAINT FK_StorageRoom_Location FOREIGN KEY (LocationId) REFERENCES Location (LocationId)
 ) ENGINE=InnoDB;
 
-CREATE TABLE RoomRequirement (
+CREATE TABLE IF NOT EXISTS RoomRequirement (
   RequirementId  INT AUTO_INCREMENT PRIMARY KEY,
   RoomId         INT          NOT NULL,
   MinTemperature DECIMAL(5,2) NOT NULL,
@@ -89,7 +83,7 @@ CREATE TABLE RoomRequirement (
 -- ------------------------------------------------------------
 -- Sensors
 -- ------------------------------------------------------------
-CREATE TABLE Sensor (
+CREATE TABLE IF NOT EXISTS Sensor (
   SensorId    INT AUTO_INCREMENT PRIMARY KEY,
   RoomId      INT          NOT NULL,
   SensorName  VARCHAR(100) NOT NULL,
@@ -100,7 +94,7 @@ CREATE TABLE Sensor (
   CONSTRAINT FK_Sensor_Room FOREIGN KEY (RoomId) REFERENCES StorageRoom (RoomId)
 ) ENGINE=InnoDB;
 
-CREATE TABLE SensorReading (
+CREATE TABLE IF NOT EXISTS SensorReading (
   SensorReadingId INT AUTO_INCREMENT PRIMARY KEY,
   SensorId        INT          NOT NULL,
   Temperature     DECIMAL(5,2) NOT NULL,
@@ -114,7 +108,7 @@ CREATE TABLE SensorReading (
 -- ------------------------------------------------------------
 -- Products and stock
 -- ------------------------------------------------------------
-CREATE TABLE Product (
+CREATE TABLE IF NOT EXISTS Product (
   ProductId      INT AUTO_INCREMENT PRIMARY KEY,
   ProductName    VARCHAR(100)  NOT NULL,
   UnitOfMeasure  VARCHAR(20)   NOT NULL,            -- e.g. kg, box, carton
@@ -132,7 +126,7 @@ CREATE TABLE Product (
 ) ENGINE=InnoDB;
 
 -- Current stock is never stored: it is SUM(IN) - SUM(OUT) over this table.
-CREATE TABLE StockMovement (
+CREATE TABLE IF NOT EXISTS StockMovement (
   MovementId       INT AUTO_INCREMENT PRIMARY KEY,
   ProductId        INT           NOT NULL,
   RoomId           INT           NOT NULL,
@@ -151,7 +145,7 @@ CREATE TABLE StockMovement (
 -- ------------------------------------------------------------
 -- Weather
 -- ------------------------------------------------------------
-CREATE TABLE WeatherReading (
+CREATE TABLE IF NOT EXISTS WeatherReading (
   WeatherReadingId INT AUTO_INCREMENT PRIMARY KEY,
   LocationId       INT          NOT NULL,
   ApplicableAt     DATETIME     NOT NULL,           -- time the value applies to
@@ -168,7 +162,7 @@ CREATE TABLE WeatherReading (
 -- ------------------------------------------------------------
 -- Alerting
 -- ------------------------------------------------------------
-CREATE TABLE AlertRule (
+CREATE TABLE IF NOT EXISTS AlertRule (
   AlertRuleId   INT AUTO_INCREMENT PRIMARY KEY,
   RuleName      VARCHAR(100) NOT NULL,
   ConditionType VARCHAR(50)  NOT NULL,
@@ -178,7 +172,7 @@ CREATE TABLE AlertRule (
   CONSTRAINT CK_AlertRule_Sev CHECK (Severity IN ('INFO','WARNING','CRITICAL'))
 ) ENGINE=InnoDB;
 
-CREATE TABLE Alert (
+CREATE TABLE IF NOT EXISTS Alert (
   AlertId           INT AUTO_INCREMENT PRIMARY KEY,
   RoomId            INT         NOT NULL,
   RequirementId     INT         NOT NULL,
@@ -207,7 +201,7 @@ CREATE TABLE Alert (
   INDEX IX_Alert_Room_State (RoomId, CurrentState)
 ) ENGINE=InnoDB;
 
-CREATE TABLE AlertAcknowledgement (
+CREATE TABLE IF NOT EXISTS AlertAcknowledgement (
   AcknowledgementId INT AUTO_INCREMENT PRIMARY KEY,
   AlertId           INT          NOT NULL,
   UserId            INT          NOT NULL,
@@ -218,7 +212,7 @@ CREATE TABLE AlertAcknowledgement (
   CONSTRAINT FK_AlertAck_User  FOREIGN KEY (UserId)  REFERENCES `User` (UserId)
 ) ENGINE=InnoDB;
 
-CREATE TABLE Notification (
+CREATE TABLE IF NOT EXISTS Notification (
   NotificationId   INT AUTO_INCREMENT PRIMARY KEY,
   LocationId       INT          NOT NULL,
   WeatherReadingId INT          NOT NULL,
