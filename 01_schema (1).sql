@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS alert_rules (
     PRIMARY KEY (alert_rule_id)
 ) ENGINE = InnoDB;
 
+
 -- ---------------------------------- alerts -----------------------------------
 CREATE TABLE IF NOT EXISTS alerts (
     alert_id             INT          NOT NULL AUTO_INCREMENT,
@@ -194,26 +195,51 @@ CREATE TABLE IF NOT EXISTS alerts (
     sensor_reading_id    INT          NOT NULL,
     severity             VARCHAR(10)  NOT NULL,
     raised_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    current_state        VARCHAR(15)  NOT NULL DEFAULT 'OPEN',  -- OPEN, ACKNOWLEDGED, RESOLVED
+    current_state        VARCHAR(15)  NOT NULL DEFAULT 'OPEN',
     resolved_at          DATETIME     NULL,
     resolved_by_user_id  INT          NULL,
+
+    -- Automatically identifies unresolved alerts
+    active_key TINYINT
+        GENERATED ALWAYS AS (
+            IF(current_state <> 'RESOLVED', 1, NULL)
+        ) STORED,
+
     PRIMARY KEY (alert_id),
+
     KEY ix_alerts_room_state (room_id, current_state),
     KEY ix_alerts_requirement (requirement_id),
     KEY ix_alerts_rule (alert_rule_id),
     KEY ix_alerts_reading (sensor_reading_id),
     KEY ix_alerts_resolved_by (resolved_by_user_id),
+
+    -- Prevents duplicate unresolved alerts per room and rule
+    UNIQUE KEY uq_alerts_one_active (
+        room_id,
+        alert_rule_id,
+        active_key
+    ),
+
     CONSTRAINT fk_alerts_room
         FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
+
     CONSTRAINT fk_alerts_requirement
         FOREIGN KEY (requirement_id) REFERENCES room_requirements (requirement_id),
+
     CONSTRAINT fk_alerts_rule
         FOREIGN KEY (alert_rule_id) REFERENCES alert_rules (alert_rule_id),
+
     CONSTRAINT fk_alerts_reading
         FOREIGN KEY (sensor_reading_id) REFERENCES sensor_readings (sensor_reading_id),
+
     CONSTRAINT fk_alerts_resolved_by
         FOREIGN KEY (resolved_by_user_id) REFERENCES users (user_id)
+
 ) ENGINE = InnoDB;
+
+
+
+
 
 -- ------------------------- alert_acknowledgements ----------------------------
 --  UNIQUE key on alert_id = one alert has at most one acknowledgement (1:0..1)
