@@ -1,0 +1,280 @@
+-- =============================================================================
+--  ColdStoreApi - schema (matches ERD v3)
+--  Run this FIRST, in MySQL Workbench or:  mysql -u root -p < 01_schema.sql
+-- =============================================================================
+
+CREATE DATABASE IF NOT EXISTS coldstoredb
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE coldstoredb;
+
+-- -----------------------------------------------------------------------------
+--  Notes
+--   * snake_case column names are the MySQL convention. Dapper maps them to
+--     PascalCase C# properties when Program.cs sets
+--     DefaultTypeMap.MatchNamesWithUnderscores = true.
+--   * DECIMAL for temperature, humidity and quantities - never FLOAT/DOUBLE.
+--   * Foreign keys have no ON DELETE action, so MySQL refuses to delete a parent
+--     row that still has children. The API catches this and deactivates instead.
+--   * Current stock is NOT stored. It is SUM(IN) - SUM(OUT) over stock_movements
+--     (see sp_room_stock at the bottom).
+--   * is_active on locations, storage_rooms and products supports the
+--     activate / deactivate functionality (not drawn in the ERD).
+-- -----------------------------------------------------------------------------
+
+-- ---------------------------------- roles ------------------------------------
+CREATE TABLE IF NOT EXISTS roles (
+    role_id      INT           NOT NULL AUTO_INCREMENT,
+    role_name    VARCHAR(50)   NOT NULL,
+    description  VARCHAR(255)  NULL,
+    PRIMARY KEY (role_id),
+    UNIQUE KEY uq_roles_name (role_name)
+) ENGINE = InnoDB;
+
+-- ---------------------------------- users ------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    user_id        INT           NOT NULL AUTO_INCREMENT,
+    full_name      VARCHAR(100)  NOT NULL,
+    email          VARCHAR(150)  NOT NULL,
+    password_hash  VARCHAR(255)  NOT NULL,
+    role_id        INT           NOT NULL,
+    is_active      TINYINT(1)    NOT NULL DEFAULT 1,
+    created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME      NULL,
+    PRIMARY KEY (user_id),
+    UNIQUE KEY uq_users_email (email),
+    KEY ix_users_role (role_id),
+    CONSTRAINT fk_users_role
+        FOREIGN KEY (role_id) REFERENCES roles (role_id)
+) ENGINE = InnoDB;
+
+-- -------------------------------- locations ----------------------------------
+CREATE TABLE IF NOT EXISTS locations (
+    location_id        INT            NOT NULL AUTO_INCREMENT,
+    city_name          VARCHAR(100)   NOT NULL,
+    country            VARCHAR(100)   NOT NULL,
+    latitude           DECIMAL(9,6)   NOT NULL,
+    longitude          DECIMAL(9,6)   NOT NULL,
+    time_zone_id       VARCHAR(64)    NOT NULL,
+    provider_place_id  VARCHAR(100)   NULL,
+    manager_user_id    INT            NULL,
+    is_active          TINYINT(1)     NOT NULL DEFAULT 1,
+    PRIMARY KEY (location_id),
+    KEY ix_locations_manager (manager_user_id),
+    CONSTRAINT fk_locations_manager
+        FOREIGN KEY (manager_user_id) REFERENCES users (user_id)
+) ENGINE = InnoDB;
+
+-- ------------------------------ storage_rooms --------------------------------
+CREATE TABLE IF NOT EXISTS storage_rooms (
+    room_id             INT            NOT NULL AUTO_INCREMENT,
+    location_id         INT            NOT NULL,
+    room_name           VARCHAR(100)   NOT NULL,
+    capacity_kg         DECIMAL(12,2)  NOT NULL,
+    capacity_m3         DECIMAL(12,2)  NOT NULL,
+    operational_status  VARCHAR(20)    NOT NULL DEFAULT 'OPERATIONAL',
+    is_active           TINYINT(1)     NOT NULL DEFAULT 1,
+    PRIMARY KEY (room_id),
+    UNIQUE KEY uq_rooms_location_name (location_id, room_name),
+    CONSTRAINT fk_rooms_location
+        FOREIGN KEY (location_id) REFERENCES locations (location_id)
+) ENGINE = InnoDB;
+
+-- ---------------------------- room_requirements ------------------------------
+CREATE TABLE IF NOT EXISTS room_requirements (
+    requirement_id   INT            NOT NULL AUTO_INCREMENT,
+    room_id          INT            NOT NULL,
+    min_temperature  DECIMAL(5,2)   NOT NULL,
+    max_temperature  DECIMAL(5,2)   NOT NULL,
+    min_humidity     DECIMAL(5,2)   NOT NULL,
+    max_humidity     DECIMAL(5,2)   NOT NULL,
+    effective_from   DATE           NOT NULL,
+    effective_to     DATE           NULL,
+    PRIMARY KEY (requirement_id),
+    KEY ix_requirements_room (room_id, effective_from),
+    CONSTRAINT fk_requirements_room
+        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
+) ENGINE = InnoDB;
+
+-- --------------------------------- sensors -----------------------------------
+CREATE TABLE IF NOT EXISTS sensors (
+    sensor_id     INT           NOT NULL AUTO_INCREMENT,
+    room_id       INT           NOT NULL,
+    sensor_name   VARCHAR(100)  NOT NULL,
+    sensor_type   VARCHAR(30)   NOT NULL,
+    status        VARCHAR(20)   NOT NULL DEFAULT 'ACTIVE',
+    installed_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (sensor_id),
+    KEY ix_sensors_room (room_id),
+    CONSTRAINT fk_sensors_room
+        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
+) ENGINE = InnoDB;
+
+-- ----------------------------- sensor_readings -------------------------------
+CREATE TABLE IF NOT EXISTS sensor_readings (
+    sensor_reading_id  INT           NOT NULL AUTO_INCREMENT,
+    sensor_id          INT           NOT NULL,
+    temperature        DECIMAL(5,2)  NOT NULL,
+    humidity           DECIMAL(5,2)  NOT NULL,
+    measured_at        DATETIME      NOT NULL,
+    PRIMARY KEY (sensor_reading_id),
+    KEY ix_readings_sensor_time (sensor_id, measured_at),
+    CONSTRAINT fk_readings_sensor
+        FOREIGN KEY (sensor_id) REFERENCES sensors (sensor_id)
+) ENGINE = InnoDB;
+
+-- -------------------------------- products -----------------------------------
+CREATE TABLE IF NOT EXISTS products (
+    product_id       INT            NOT NULL AUTO_INCREMENT,
+    product_name     VARCHAR(100)   NOT NULL,
+    unit_of_measure  VARCHAR(20)    NOT NULL,
+    unit_weight_kg   DECIMAL(10,3)  NOT NULL,
+    unit_volume_m3   DECIMAL(10,4)  NOT NULL,
+    min_temperature  DECIMAL(5,2)   NOT NULL,
+    max_temperature  DECIMAL(5,2)   NOT NULL,
+    min_humidity     DECIMAL(5,2)   NOT NULL,
+    max_humidity     DECIMAL(5,2)   NOT NULL,
+    is_active        TINYINT(1)     NOT NULL DEFAULT 1,
+    PRIMARY KEY (product_id),
+    UNIQUE KEY uq_products_name (product_name)
+) ENGINE = InnoDB;
+
+-- ----------------------------- stock_movements -------------------------------
+CREATE TABLE IF NOT EXISTS stock_movements (
+    movement_id           INT            NOT NULL AUTO_INCREMENT,
+    product_id            INT            NOT NULL,
+    room_id               INT            NOT NULL,
+    quantity              DECIMAL(12,3)  NOT NULL,
+    direction             VARCHAR(3)     NOT NULL,   -- 'IN' or 'OUT'
+    movement_date         DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    recorded_by_user_id   INT            NOT NULL,
+    PRIMARY KEY (movement_id),
+    KEY ix_movements_room_product (room_id, product_id, movement_date),
+    KEY ix_movements_user (recorded_by_user_id),
+    CONSTRAINT fk_movements_product
+        FOREIGN KEY (product_id) REFERENCES products (product_id),
+    CONSTRAINT fk_movements_room
+        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
+    CONSTRAINT fk_movements_user
+        FOREIGN KEY (recorded_by_user_id) REFERENCES users (user_id)
+) ENGINE = InnoDB;
+
+-- ----------------------------- weather_readings ------------------------------
+CREATE TABLE IF NOT EXISTS weather_readings (
+    weather_reading_id  INT           NOT NULL AUTO_INCREMENT,
+    location_id         INT           NOT NULL,
+    applicable_at       DATETIME      NOT NULL,
+    fetched_at          DATETIME      NOT NULL,
+    temperature         DECIMAL(5,2)  NOT NULL,
+    humidity            DECIMAL(5,2)  NOT NULL,
+    reading_type        VARCHAR(10)   NOT NULL,      -- 'OBSERVED' or 'FORECAST'
+    PRIMARY KEY (weather_reading_id),
+    KEY ix_weather_location_time (location_id, reading_type, applicable_at),
+    CONSTRAINT fk_weather_location
+        FOREIGN KEY (location_id) REFERENCES locations (location_id)
+) ENGINE = InnoDB;
+
+-- ------------------------------- alert_rules ---------------------------------
+CREATE TABLE IF NOT EXISTS alert_rules (
+    alert_rule_id   INT           NOT NULL AUTO_INCREMENT,
+    rule_name       VARCHAR(100)  NULL,
+    condition_type  VARCHAR(50)   NOT NULL,
+    severity        VARCHAR(10)   NOT NULL,
+    is_active       TINYINT(1)    NOT NULL DEFAULT 1,
+    PRIMARY KEY (alert_rule_id)
+) ENGINE = InnoDB;
+
+-- ---------------------------------- alerts -----------------------------------
+CREATE TABLE IF NOT EXISTS alerts (
+    alert_id             INT          NOT NULL AUTO_INCREMENT,
+    room_id              INT          NOT NULL,
+    requirement_id       INT          NOT NULL,
+    alert_rule_id        INT          NOT NULL,
+    sensor_reading_id    INT          NOT NULL,
+    severity             VARCHAR(10)  NOT NULL,
+    raised_at            DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    current_state        VARCHAR(15)  NOT NULL DEFAULT 'OPEN',  -- OPEN, ACKNOWLEDGED, RESOLVED
+    resolved_at          DATETIME     NULL,
+    resolved_by_user_id  INT          NULL,
+    PRIMARY KEY (alert_id),
+    KEY ix_alerts_room_state (room_id, current_state),
+    KEY ix_alerts_requirement (requirement_id),
+    KEY ix_alerts_rule (alert_rule_id),
+    KEY ix_alerts_reading (sensor_reading_id),
+    KEY ix_alerts_resolved_by (resolved_by_user_id),
+    CONSTRAINT fk_alerts_room
+        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
+    CONSTRAINT fk_alerts_requirement
+        FOREIGN KEY (requirement_id) REFERENCES room_requirements (requirement_id),
+    CONSTRAINT fk_alerts_rule
+        FOREIGN KEY (alert_rule_id) REFERENCES alert_rules (alert_rule_id),
+    CONSTRAINT fk_alerts_reading
+        FOREIGN KEY (sensor_reading_id) REFERENCES sensor_readings (sensor_reading_id),
+    CONSTRAINT fk_alerts_resolved_by
+        FOREIGN KEY (resolved_by_user_id) REFERENCES users (user_id)
+) ENGINE = InnoDB;
+
+-- ------------------------- alert_acknowledgements ----------------------------
+--  UNIQUE key on alert_id = one alert has at most one acknowledgement (1:0..1)
+CREATE TABLE IF NOT EXISTS alert_acknowledgements (
+    acknowledgement_id  INT           NOT NULL AUTO_INCREMENT,
+    alert_id            INT           NOT NULL,
+    user_id             INT           NOT NULL,
+    acknowledged_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    note                VARCHAR(500)  NULL,
+    PRIMARY KEY (acknowledgement_id),
+    UNIQUE KEY uq_ack_alert (alert_id),
+    KEY ix_ack_user (user_id),
+    CONSTRAINT fk_ack_alert
+        FOREIGN KEY (alert_id) REFERENCES alerts (alert_id),
+    CONSTRAINT fk_ack_user
+        FOREIGN KEY (user_id) REFERENCES users (user_id)
+) ENGINE = InnoDB;
+
+-- ------------------------------- notifications -------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+    notification_id     INT            NOT NULL AUTO_INCREMENT,
+    location_id         INT            NOT NULL,
+    weather_reading_id  INT            NOT NULL,
+    title               VARCHAR(150)   NOT NULL,
+    message             VARCHAR(1000)  NOT NULL,
+    severity            VARCHAR(10)    NOT NULL,
+    created_at          DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at          DATETIME       NULL,
+    PRIMARY KEY (notification_id),
+    KEY ix_notifications_location_time (location_id, created_at),
+    KEY ix_notifications_weather (weather_reading_id),
+    CONSTRAINT fk_notifications_location
+        FOREIGN KEY (location_id) REFERENCES locations (location_id),
+    CONSTRAINT fk_notifications_weather
+        FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id)
+) ENGINE = InnoDB;
+
+-- -----------------------------------------------------------------------------
+--  A stored procedure, so students can see the API call one.
+--  Dapper calls it with commandType: CommandType.StoredProcedure
+--  Returns the current stock of every product in one room, plus the space used.
+-- -----------------------------------------------------------------------------
+DROP PROCEDURE IF EXISTS sp_room_stock;
+DELIMITER //
+CREATE PROCEDURE sp_room_stock(IN p_room_id INT)
+BEGIN
+    SELECT  p.product_id,
+            p.product_name,
+            p.unit_of_measure,
+            SUM(CASE WHEN m.direction = 'IN' THEN m.quantity ELSE -m.quantity END)
+                AS current_quantity,
+            SUM(CASE WHEN m.direction = 'IN' THEN m.quantity ELSE -m.quantity END)
+                * p.unit_weight_kg AS occupied_kg,
+            SUM(CASE WHEN m.direction = 'IN' THEN m.quantity ELSE -m.quantity END)
+                * p.unit_volume_m3 AS occupied_m3
+    FROM    stock_movements m
+    JOIN    products p ON p.product_id = m.product_id
+    WHERE   m.room_id = p_room_id
+    GROUP BY p.product_id, p.product_name, p.unit_of_measure,
+             p.unit_weight_kg, p.unit_volume_m3
+    HAVING  current_quantity > 0
+    ORDER BY p.product_name;
+END //
+DELIMITER ;
