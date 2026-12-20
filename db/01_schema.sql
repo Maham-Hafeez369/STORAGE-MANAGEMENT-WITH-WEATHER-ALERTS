@@ -154,7 +154,9 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
     PRIMARY KEY (sensor_reading_id),
     KEY ix_readings_sensor_time (sensor_id, measured_at),
     CONSTRAINT fk_readings_sensor FOREIGN KEY (sensor_id) REFERENCES sensors (sensor_id),
-    CONSTRAINT CK_SensorReading_Hum CHECK ( Humidity IS NULL OR Humidity BETWEEN 0 AND 100)
+    CONSTRAINT CK_SensorReading_Hum CHECK (Humidity IS NULL OR Humidity BETWEEN 0 AND 100),
+    CONSTRAINT CK_SensorReading_Temp CHECK (temperature IS NULL OR temperature BETWEEN -50 AND 100),
+    CONSTRAINT CK_SensorReading_NotEmpty CHECK (temperature IS NOT NULL OR humidity IS NOT NULL)
 ) ENGINE = InnoDB;
 
 
@@ -194,11 +196,63 @@ BEGIN
             SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'Both temperature and humidity are required';
         END IF;
+    ELSE
+    SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'Unknown sensor type';
 
     END IF;
 END //
 
 DELIMITER ;
+
+
+
+
+
+---------trigger to validate sensor reading and sensot type compatibilty-------
+DELIMITER //
+
+CREATE TRIGGER trg_sensor_reading_before_update
+BEFORE UPDATE ON sensor_readings
+FOR EACH ROW
+BEGIN
+    DECLARE v_sensor_type VARCHAR(30);
+
+    SELECT sensor_type
+    INTO v_sensor_type
+    FROM sensors
+    WHERE sensor_id = NEW.sensor_id;
+
+    IF v_sensor_type = 'TEMPERATURE' THEN
+
+        IF NEW.temperature IS NULL OR NEW.humidity IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Invalid temperature sensor reading';
+        END IF;
+
+    ELSEIF v_sensor_type = 'HUMIDITY' THEN
+
+        IF NEW.humidity IS NULL OR NEW.temperature IS NOT NULL THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Invalid humidity sensor reading';
+        END IF;
+
+    ELSEIF v_sensor_type = 'COMBINED' THEN
+
+        IF NEW.temperature IS NULL OR NEW.humidity IS NULL THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Both temperature and humidity are required';
+        END IF;
+    ELSE
+    SIGNAL SQLSTATE '45000'
+    SET MESSAGE_TEXT = 'Unknown sensor type';
+
+    END IF;
+END //
+
+DELIMITER ;
+
+
 
 
 
