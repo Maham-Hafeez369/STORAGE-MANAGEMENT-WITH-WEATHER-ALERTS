@@ -91,19 +91,15 @@ CREATE TABLE IF NOT EXISTS storage_rooms (
     occupied_kg         DECIMAL(12,2)  NOT NULL,
     occupied_m3         DECIMAL(12,2)  NOT NULL,
     operational_status  VARCHAR(20)    NOT NULL DEFAULT 'OPERATIONAL',
-    is_active           TINYINT(1)     NOT NULL DEFAULT 1,
+    is_active           BOOLEAN     NOT NULL DEFAULT 1,
     operator_id          INT            NULL,
     PRIMARY KEY (room_id),
     CONSTRAINT fk_rooms_location FOREIGN KEY (location_id) REFERENCES locations (location_id),
     CONSTRAINT fk_room_operator FOREIGN KEY (operator_id) REFERENCES operator (operator_id),
     CONSTRAINT CK_StorageRoom_Status CHECK (operational_status IN ('OPERATIONAL','MAINTENANCE','OUT_OF_SERVICE')),
-    CONSTRAINT UQ_StorageRoom_Name UNIQUE (LocationId, RoomName),
+    CONSTRAINT UQ_StorageRoom_Name UNIQUE (location_id, room_name),
     CONSTRAINT CK_StorageRoom_Cap CHECK (capacity_kg > 0 AND capacity_m3 > 0),
-    CONSTRAINT CK_occupied_Cap CHECK (occupied_kg <= capacity_kg AND occupied_m3 <= capacity_m3),
-
-
-
-
+    CONSTRAINT CK_occupied_Cap CHECK (occupied_kg >= 0 AND occupied_m3 >= 0 AND occupied_kg <= capacity_kg AND occupied_m3 <= capacity_m3)
 ) ENGINE = InnoDB;
 
 -- ---------------------------- room_requirements ------------------------------
@@ -116,12 +112,19 @@ CREATE TABLE IF NOT EXISTS room_requirements (
     max_humidity     DECIMAL(5,2)   NOT NULL,
     effective_from   DATE           NOT NULL,
     effective_to     DATE           NULL,
+    active_room_id   INT GENERATED ALWAYS AS (
+        CASE
+            WHEN effective_to IS NULL THEN room_id
+            ELSE NULL
+        END
+    ) STORED,
     PRIMARY KEY (requirement_id),
     KEY ix_requirements_room (room_id, effective_from),
-    CONSTRAINT UQ_RoomRequirement_From UNIQUE (RoomId, EffectiveFrom),
-    CONSTRAINT CK_RoomReq_Temp CHECK (MinTemperature <= MaxTemperature),
-    CONSTRAINT CK_RoomReq_Hum  CHECK (MinHumidity <= MaxHumidity AND MinHumidity >= 0 AND MaxHumidity <= 100),
-    CONSTRAINT CK_RoomReq_Dates CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
+    CONSTRAINT UQ_RoomRequirement_From UNIQUE (room_id, effective_from),
+    CONSTRAINT UQ_Room_One_Current_Requirement UNIQUE (active_room_id),
+    CONSTRAINT CK_RoomReq_Temp CHECK (min_temperature <= max_temperature),
+    CONSTRAINT CK_RoomReq_Hum  CHECK (min_humidity <= max_humidity AND min_humidity >= 0 AND max_humidity <= 100),
+    CONSTRAINT CK_RoomReq_Dates CHECK (effective_to IS NULL OR effective_to >= effective_from),
     CONSTRAINT fk_requirements_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
 ) ENGINE = InnoDB;
 
