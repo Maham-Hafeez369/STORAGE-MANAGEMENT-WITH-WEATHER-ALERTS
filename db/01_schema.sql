@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS users (
     email          VARCHAR(150)  NOT NULL,
     password_hash  VARCHAR(255)  NOT NULL,
     role_id        INT           NOT NULL,
-    is_active      TINYINT(1)    NOT NULL DEFAULT 1,
+    is_active      BOOLEAN    NOT NULL DEFAULT 1,
     created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at     DATETIME      NULL,
     PRIMARY KEY (user_id),
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS locations (
     time_zone_id       VARCHAR(64)    NOT NULL,
     provider_place_id  VARCHAR(100)   NULL,
     manager_id         INT            NULL,
-    is_active          TINYINT(1)     NOT NULL DEFAULT 1,
+    is_active          BOOLEAN     NOT NULL DEFAULT 1,
     PRIMARY KEY (location_id),
     KEY ix_locations_manager (manager_id), 
     CONSTRAINT fk_locations_manager FOREIGN KEY (manager_id) REFERENCES manager (manager_id),
@@ -261,19 +261,18 @@ DELIMITER ;
 CREATE TABLE IF NOT EXISTS products (
     product_id       INT            NOT NULL AUTO_INCREMENT,
     product_name     VARCHAR(100)   NOT NULL,
-    unit_of_measure  VARCHAR(20)    NOT NULL,
     unit_weight_kg   DECIMAL(10,3)  NOT NULL,
     unit_volume_m3   DECIMAL(10,4)  NOT NULL,
     min_temperature  DECIMAL(5,2)   NOT NULL,
     max_temperature  DECIMAL(5,2)   NOT NULL,
     min_humidity     DECIMAL(5,2)   NOT NULL,
     max_humidity     DECIMAL(5,2)   NOT NULL,
-    is_active        TINYINT(1)     NOT NULL DEFAULT 1,
+    is_active        BOOLEAN     NOT NULL DEFAULT 1,
     PRIMARY KEY (product_id),
-    CONSTRAINT UQ_Product_Name UNIQUE (ProductName),
-    CONSTRAINT CK_Product_Unit CHECK (UnitWeightKg > 0 AND UnitVolumeM3 > 0),
-    CONSTRAINT CK_Product_Temp CHECK (MinTemperature <= MaxTemperature),
-    CONSTRAINT CK_Product_Hum  CHECK (MinHumidity <= MaxHumidity AND MinHumidity >= 0 AND MaxHumidity <= 100)
+    CONSTRAINT UQ_Product_Name UNIQUE (product_name),
+    CONSTRAINT CK_Product_Unit CHECK (unit_weight_kg > 0 AND unit_volume_m3 > 0),
+    CONSTRAINT CK_Product_Temp CHECK ((min_temperature <= max_temperature) AND min_temperature >= -50 AND max_temperature <= 100),
+    CONSTRAINT CK_Product_Hum  CHECK (min_humidity <= max_humidity AND min_humidity >= 0 AND max_humidity <= 100)
 
 ) ENGINE = InnoDB;
 
