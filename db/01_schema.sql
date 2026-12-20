@@ -139,8 +139,9 @@ CREATE TABLE IF NOT EXISTS sensors (
     PRIMARY KEY (sensor_id),
     KEY ix_sensors_room (room_id),
     CONSTRAINT CK_Sensor_Status CHECK (status IN ('ACTIVE','INACTIVE','FAULTY')),
-    CONSTRAINT CK_Sensor_type   CHECK (sensor_type IN ('TEMPERATURE','HUMIDITY','COMBINED')),
-    CONSTRAINT fk_sensors_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
+    CONSTRAINT CK_Sensor_Type   CHECK (sensor_type IN ('TEMPERATURE','HUMIDITY','COMBINED')),
+    CONSTRAINT fk_sensors_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
+    CONSTRAINT UQ_Sensor_Room_Name UNIQUE (room_id, sensor_name)
 ) ENGINE = InnoDB;
 
 -- ----------------------------- sensor_readings -------------------------------
