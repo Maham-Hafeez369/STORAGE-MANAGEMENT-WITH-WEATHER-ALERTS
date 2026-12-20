@@ -118,8 +118,11 @@ CREATE TABLE IF NOT EXISTS room_requirements (
     effective_to     DATE           NULL,
     PRIMARY KEY (requirement_id),
     KEY ix_requirements_room (room_id, effective_from),
-    CONSTRAINT fk_requirements_room
-        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
+    CONSTRAINT UQ_RoomRequirement_From UNIQUE (RoomId, EffectiveFrom),
+    CONSTRAINT CK_RoomReq_Temp CHECK (MinTemperature <= MaxTemperature),
+    CONSTRAINT CK_RoomReq_Hum  CHECK (MinHumidity <= MaxHumidity AND MinHumidity >= 0 AND MaxHumidity <= 100),
+    CONSTRAINT CK_RoomReq_Dates CHECK (EffectiveTo IS NULL OR EffectiveTo >= EffectiveFrom),
+    CONSTRAINT fk_requirements_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
 ) ENGINE = InnoDB;
 
 -- --------------------------------- sensors -----------------------------------
@@ -132,8 +135,7 @@ CREATE TABLE IF NOT EXISTS sensors (
     installed_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (sensor_id),
     KEY ix_sensors_room (room_id),
-    CONSTRAINT fk_sensors_room
-        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
+    CONSTRAINT fk_sensors_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id)
 ) ENGINE = InnoDB;
 
 -- ----------------------------- sensor_readings -------------------------------
