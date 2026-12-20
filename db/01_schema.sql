@@ -212,7 +212,11 @@ CREATE TABLE IF NOT EXISTS products (
     max_humidity     DECIMAL(5,2)   NOT NULL,
     is_active        TINYINT(1)     NOT NULL DEFAULT 1,
     PRIMARY KEY (product_id),
-    UNIQUE KEY uq_products_name (product_name)
+    CONSTRAINT UQ_Product_Name UNIQUE (ProductName),
+    CONSTRAINT CK_Product_Unit CHECK (UnitWeightKg > 0 AND UnitVolumeM3 > 0),
+    CONSTRAINT CK_Product_Temp CHECK (MinTemperature <= MaxTemperature),
+    CONSTRAINT CK_Product_Hum  CHECK (MinHumidity <= MaxHumidity AND MinHumidity >= 0 AND MaxHumidity <= 100)
+
 ) ENGINE = InnoDB;
 
 -- ----------------------------- stock_movements -------------------------------
@@ -227,12 +231,11 @@ CREATE TABLE IF NOT EXISTS stock_movements (
     PRIMARY KEY (movement_id),
     KEY ix_movements_room_product (room_id, product_id, movement_date),
     KEY ix_movements_user (recorded_by_user_id),
-    CONSTRAINT fk_movements_product
-        FOREIGN KEY (product_id) REFERENCES products (product_id),
-    CONSTRAINT fk_movements_room
-        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
-    CONSTRAINT fk_movements_user
-        FOREIGN KEY (recorded_by_user_id) REFERENCES users (user_id)
+    CONSTRAINT CK_StockMovement_Qty CHECK (Quantity > 0),
+    CONSTRAINT CK_StockMovement_Dir CHECK (Direction IN ('IN','OUT')),
+    CONSTRAINT fk_movements_product FOREIGN KEY (product_id) REFERENCES products (product_id),
+    CONSTRAINT fk_movements_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
+    CONSTRAINT fk_movements_user FOREIGN KEY (recorded_by_user_id) REFERENCES users (user_id)
 ) ENGINE = InnoDB;
 
 -- ----------------------------- weather_readings ------------------------------
@@ -246,8 +249,9 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     reading_type        VARCHAR(10)   NOT NULL,      -- 'OBSERVED' or 'FORECAST'
     PRIMARY KEY (weather_reading_id),
     KEY ix_weather_location_time (location_id, reading_type, applicable_at),
-    CONSTRAINT fk_weather_location
-        FOREIGN KEY (location_id) REFERENCES locations (location_id)
+    CONSTRAINT CK_Weather_Type CHECK (ReadingType IN ('OBSERVED','FORECAST')),
+    CONSTRAINT CK_Weather_Hum  CHECK (Humidity BETWEEN 0 AND 100),
+    CONSTRAINT fk_weather_location FOREIGN KEY (location_id) REFERENCES locations (location_id)
 ) ENGINE = InnoDB;
 
 -- ------------------------------- alert_rules ---------------------------------
@@ -257,7 +261,10 @@ CREATE TABLE IF NOT EXISTS alert_rules (
     condition_type  VARCHAR(50)   NOT NULL,
     severity        VARCHAR(10)   NOT NULL,
     is_active       TINYINT(1)    NOT NULL DEFAULT 1,
-    PRIMARY KEY (alert_rule_id)
+    PRIMARY KEY (alert_rule_id),
+    CONSTRAINT UQ_AlertRule_Name UNIQUE (RuleName),
+    CONSTRAINT CK_AlertRule_Sev CHECK (Severity IN ('INFO','WARNING','CRITICAL'))
+
 ) ENGINE = InnoDB;
 
 
@@ -294,21 +301,16 @@ CREATE TABLE IF NOT EXISTS alerts (
         alert_rule_id,
         active_key
     ),
-
-    CONSTRAINT fk_alerts_room
-        FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
-
-    CONSTRAINT fk_alerts_requirement
-        FOREIGN KEY (requirement_id) REFERENCES room_requirements (requirement_id),
-
-    CONSTRAINT fk_alerts_rule
-        FOREIGN KEY (alert_rule_id) REFERENCES alert_rules (alert_rule_id),
-
-    CONSTRAINT fk_alerts_reading
-        FOREIGN KEY (sensor_reading_id) REFERENCES sensor_readings (sensor_reading_id),
-
-    CONSTRAINT fk_alerts_resolved_by
-        FOREIGN KEY (resolved_by_user_id) REFERENCES users (user_id)
+    CONSTRAINT UQ_Alert_OneActive UNIQUE (RoomId, AlertRuleId, ActiveKey),
+    CONSTRAINT CK_Alert_Sev   CHECK (Severity IN ('INFO','WARNING','CRITICAL')),
+    CONSTRAINT CK_Alert_State CHECK (CurrentState IN ('OPEN','ACKNOWLEDGED','RESOLVED')),
+    CONSTRAINT CK_Alert_Source CHECK (SensorReadingId IS NOT NULL),
+    CONSTRAINT CK_Alert_Resolved CHECK (CurrentState <> 'RESOLVED' OR ResolvedAt IS NOT NULL),
+    CONSTRAINT fk_alerts_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
+    CONSTRAINT fk_alerts_requirement FOREIGN KEY (requirement_id) REFERENCES room_requirements (requirement_id),
+    CONSTRAINT fk_alerts_rule FOREIGN KEY (alert_rule_id) REFERENCES alert_rules (alert_rule_id),
+    CONSTRAINT fk_alerts_reading FOREIGN KEY (sensor_reading_id) REFERENCES sensor_readings (sensor_reading_id),
+    CONSTRAINT fk_alerts_resolved_by FOREIGN KEY (resolved_by_user_id) REFERENCES users (user_id)
 
 ) ENGINE = InnoDB;
 
@@ -327,10 +329,8 @@ CREATE TABLE IF NOT EXISTS alert_acknowledgements (
     PRIMARY KEY (acknowledgement_id),
     UNIQUE KEY uq_ack_alert (alert_id),
     KEY ix_ack_user (user_id),
-    CONSTRAINT fk_ack_alert
-        FOREIGN KEY (alert_id) REFERENCES alerts (alert_id),
-    CONSTRAINT fk_ack_user
-        FOREIGN KEY (user_id) REFERENCES users (user_id)
+    CONSTRAINT fk_ack_alert FOREIGN KEY (alert_id) REFERENCES alerts (alert_id),
+    CONSTRAINT fk_ack_user FOREIGN KEY (user_id) REFERENCES users (user_id)
 ) ENGINE = InnoDB;
 
 -- ------------------------------- notifications -------------------------------
@@ -346,10 +346,9 @@ CREATE TABLE IF NOT EXISTS notifications (
     PRIMARY KEY (notification_id),
     KEY ix_notifications_location_time (location_id, created_at),
     KEY ix_notifications_weather (weather_reading_id),
-    CONSTRAINT fk_notifications_location
-        FOREIGN KEY (location_id) REFERENCES locations (location_id),
-    CONSTRAINT fk_notifications_weather
-        FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id)
+    CONSTRAINT CK_Notification_Sev CHECK (Severity IN ('INFO','WARNING','CRITICAL')),
+    CONSTRAINT fk_notifications_location FOREIGN KEY (location_id) REFERENCES locations (location_id),
+    CONSTRAINT fk_notifications_weather FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id)
 ) ENGINE = InnoDB;
 
 -- -----------------------------------------------------------------------------
