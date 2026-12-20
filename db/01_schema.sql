@@ -45,9 +45,22 @@ CREATE TABLE IF NOT EXISTS users (
     PRIMARY KEY (user_id),
     UNIQUE KEY uq_users_email (email),
     KEY ix_users_role (role_id),
-    CONSTRAINT fk_users_role
-        FOREIGN KEY (role_id) REFERENCES roles (role_id)
+    CONSTRAINT fk_users_role FOREIGN KEY (role_id) REFERENCES roles (role_id)
 ) ENGINE = InnoDB;
+
+
+
+CREATE TABLE IF NOT EXISTS manager (
+    manager_id   INT PRIMARY KEY,
+    FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS operator (
+    operator_id   INT PRIMARY KEY,
+    FOREIGN KEY (operator_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+
 
 -- -------------------------------- locations ----------------------------------
 CREATE TABLE IF NOT EXISTS locations (
@@ -58,12 +71,14 @@ CREATE TABLE IF NOT EXISTS locations (
     longitude          DECIMAL(9,6)   NOT NULL,
     time_zone_id       VARCHAR(64)    NOT NULL,
     provider_place_id  VARCHAR(100)   NULL,
-    manager_user_id    INT            NULL,
+    manager_id         INT            NULL,
     is_active          TINYINT(1)     NOT NULL DEFAULT 1,
     PRIMARY KEY (location_id),
-    KEY ix_locations_manager (manager_user_id),
-    CONSTRAINT fk_locations_manager
-        FOREIGN KEY (manager_user_id) REFERENCES users (user_id)
+    KEY ix_locations_manager (manager_id), 
+    CONSTRAINT fk_locations_manager FOREIGN KEY (manager_id) REFERENCES manager (manager_id),
+    CONSTRAINT CK_Location_Lat CHECK (Latitude  BETWEEN -90  AND 90),
+    CONSTRAINT CK_Location_Lon CHECK (Longitude BETWEEN -180 AND 180)
+
 ) ENGINE = InnoDB;
 
 -- ------------------------------ storage_rooms --------------------------------
@@ -73,12 +88,22 @@ CREATE TABLE IF NOT EXISTS storage_rooms (
     room_name           VARCHAR(100)   NOT NULL,
     capacity_kg         DECIMAL(12,2)  NOT NULL,
     capacity_m3         DECIMAL(12,2)  NOT NULL,
+    occupied_kg         DECIMAL(12,2)  NOT NULL,
+    occupied_m3         DECIMAL(12,2)  NOT NULL,
     operational_status  VARCHAR(20)    NOT NULL DEFAULT 'OPERATIONAL',
     is_active           TINYINT(1)     NOT NULL DEFAULT 1,
+    operator_id          INT            NULL,
     PRIMARY KEY (room_id),
-    UNIQUE KEY uq_rooms_location_name (location_id, room_name),
-    CONSTRAINT fk_rooms_location
-        FOREIGN KEY (location_id) REFERENCES locations (location_id)
+    CONSTRAINT fk_rooms_location FOREIGN KEY (location_id) REFERENCES locations (location_id),
+    CONSTRAINT fk_room_operator FOREIGN KEY (operator_id) REFERENCES operator (operator_id),
+    CONSTRAINT CK_StorageRoom_Status CHECK (operational_status IN ('OPERATIONAL','MAINTENANCE','OUT_OF_SERVICE')),
+    CONSTRAINT UQ_StorageRoom_Name UNIQUE (LocationId, RoomName),
+    CONSTRAINT CK_StorageRoom_Cap CHECK (capacity_kg > 0 AND capacity_m3 > 0),
+    CONSTRAINT CK_occupied_Cap CHECK (occupied_kg <= capacity_kg AND occupied_m3 <= capacity_m3),
+
+
+
+
 ) ENGINE = InnoDB;
 
 -- ---------------------------- room_requirements ------------------------------
