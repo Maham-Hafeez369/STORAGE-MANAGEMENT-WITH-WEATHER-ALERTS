@@ -288,8 +288,9 @@ CREATE TABLE IF NOT EXISTS stock_movements (
     PRIMARY KEY (movement_id),
     KEY ix_movements_room_product (room_id, product_id, movement_date),
     KEY ix_movements_user (recorded_by_user_id),
-    CONSTRAINT CK_StockMovement_Qty CHECK (Quantity > 0),
-    CONSTRAINT CK_StockMovement_Dir CHECK (Direction IN ('IN','OUT')),
+    KEY ix_movements_product (product_id),
+    CONSTRAINT CK_StockMovement_Qty CHECK (quantity > 0),
+    CONSTRAINT CK_StockMovement_Dir CHECK (direction IN ('IN','OUT')),
     CONSTRAINT fk_movements_product FOREIGN KEY (product_id) REFERENCES products (product_id),
     CONSTRAINT fk_movements_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
     CONSTRAINT fk_movements_user FOREIGN KEY (recorded_by_user_id) REFERENCES users (user_id)
@@ -306,21 +307,22 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     reading_type        VARCHAR(10)   NOT NULL,      -- 'OBSERVED' or 'FORECAST'
     PRIMARY KEY (weather_reading_id),
     KEY ix_weather_location_time (location_id, reading_type, applicable_at),
-    CONSTRAINT CK_Weather_Type CHECK (ReadingType IN ('OBSERVED','FORECAST')),
-    CONSTRAINT CK_Weather_Hum  CHECK (Humidity BETWEEN 0 AND 100),
+    CONSTRAINT CK_Weather_Type CHECK (reading_type IN ('OBSERVED','FORECAST')),
+    CONSTRAINT CK_Weather_Hum  CHECK (humidity BETWEEN 0 AND 100),
     CONSTRAINT fk_weather_location FOREIGN KEY (location_id) REFERENCES locations (location_id)
 ) ENGINE = InnoDB;
 
 -- ------------------------------- alert_rules ---------------------------------
 CREATE TABLE IF NOT EXISTS alert_rules (
     alert_rule_id   INT           NOT NULL AUTO_INCREMENT,
-    rule_name       VARCHAR(100)  NULL,
+    rule_name       VARCHAR(100)  NOT NULL,
     condition_type  VARCHAR(50)   NOT NULL,
     severity        VARCHAR(10)   NOT NULL,
-    is_active       TINYINT(1)    NOT NULL DEFAULT 1,
+    is_active       BOOLEAN    NOT NULL DEFAULT 1,
     PRIMARY KEY (alert_rule_id),
-    CONSTRAINT UQ_AlertRule_Name UNIQUE (RuleName),
-    CONSTRAINT CK_AlertRule_Sev CHECK (Severity IN ('INFO','WARNING','CRITICAL'))
+    CONSTRAINT UQ_AlertRule_Name UNIQUE (rule_name),
+    CONSTRAINT CK_AlertRule_Sev CHECK (severity IN ('INFO','WARNING','CRITICAL')),
+    CONSTRAINT CK_AlertRule_Condition CHECK (condition_type IN ('TEMP_ABOVE_MAX','TEMP_BELOW_MIN','HUMIDITY_ABOVE_MAX','HUMIDITY_BELOW_MIN'))
 
 ) ENGINE = InnoDB;
 
@@ -353,16 +355,11 @@ CREATE TABLE IF NOT EXISTS alerts (
     KEY ix_alerts_resolved_by (resolved_by_user_id),
 
     -- Prevents duplicate unresolved alerts per room and rule
-    UNIQUE KEY uq_alerts_one_active (
-        room_id,
-        alert_rule_id,
-        active_key
-    ),
-    CONSTRAINT UQ_Alert_OneActive UNIQUE (RoomId, AlertRuleId, ActiveKey),
-    CONSTRAINT CK_Alert_Sev   CHECK (Severity IN ('INFO','WARNING','CRITICAL')),
-    CONSTRAINT CK_Alert_State CHECK (CurrentState IN ('OPEN','ACKNOWLEDGED','RESOLVED')),
-    CONSTRAINT CK_Alert_Source CHECK (SensorReadingId IS NOT NULL),
-    CONSTRAINT CK_Alert_Resolved CHECK (CurrentState <> 'RESOLVED' OR ResolvedAt IS NOT NULL),
+    
+    CONSTRAINT UQ_Alert_OneActive UNIQUE (room_id, alert_rule_id, active_key),
+    CONSTRAINT CK_Alert_Sev   CHECK (severity IN ('INFO','WARNING','CRITICAL')),
+    CONSTRAINT CK_Alert_State CHECK (current_state IN ('OPEN','ACKNOWLEDGED','RESOLVED')),
+    CONSTRAINT CK_Alert_Resolved CHECK (current_state <> 'RESOLVED' OR resolved_at IS NOT NULL),
     CONSTRAINT fk_alerts_room FOREIGN KEY (room_id) REFERENCES storage_rooms (room_id),
     CONSTRAINT fk_alerts_requirement FOREIGN KEY (requirement_id) REFERENCES room_requirements (requirement_id),
     CONSTRAINT fk_alerts_rule FOREIGN KEY (alert_rule_id) REFERENCES alert_rules (alert_rule_id),
@@ -373,6 +370,56 @@ CREATE TABLE IF NOT EXISTS alerts (
 
 
 
+DELIMITER //
+
+CREATE TRIGGER trg_alert_before_insert
+BEFORE INSERT ON alerts
+FOR EACH ROW
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM sensor_readings sr
+    INNER JOIN sensors s
+        ON sr.sensor_id = s.sensor_id
+    WHERE sr.sensor_reading_id = NEW.sensor_reading_id
+      AND s.room_id = NEW.room_id;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT =
+            'Sensor reading does not belong to the specified room';
+    END IF;
+END //
+
+DELIMITER ;
+
+
+DELIMITER //
+
+CREATE TRIGGER trg_alert_before_update
+BEFORE UPDATE ON alerts
+FOR EACH ROW
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM sensor_readings sr
+    INNER JOIN sensors s
+        ON sr.sensor_id = s.sensor_id
+    WHERE sr.sensor_reading_id = NEW.sensor_reading_id
+      AND s.room_id = NEW.room_id;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT =
+            'Sensor reading does not belong to the specified room';
+    END IF;
+END //
+
+DELIMITER ;
 
 
 -- ------------------------- alert_acknowledgements ----------------------------
