@@ -452,8 +452,56 @@ CREATE TABLE IF NOT EXISTS notifications (
     KEY ix_notifications_weather (weather_reading_id),
     CONSTRAINT CK_Notification_Sev CHECK (Severity IN ('INFO','WARNING','CRITICAL')),
     CONSTRAINT fk_notifications_location FOREIGN KEY (location_id) REFERENCES locations (location_id),
-    CONSTRAINT fk_notifications_weather FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id)
+    CONSTRAINT fk_notifications_weather FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id),
+    CONSTRAINT CK_Notification_Expiry CHECK (expires_at IS NULL OR expires_at >= created_at)
 ) ENGINE = InnoDB;
+
+DELIMITER //
+
+CREATE TRIGGER trg_notification_before_insert
+BEFORE INSERT ON notifications
+FOR EACH ROW
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM weather_readings wr
+    WHERE wr.weather_reading_id = NEW.weather_reading_id
+      AND wr.location_id = NEW.location_id;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT =
+            'Weather reading does not belong to the specified location';
+    END IF;
+END //
+
+DELIMITER ;
+
+DELIMITER //
+
+CREATE TRIGGER trg_notification_before_update
+BEFORE UPDATE ON notifications
+FOR EACH ROW
+BEGIN
+    DECLARE v_count INT;
+
+    SELECT COUNT(*)
+    INTO v_count
+    FROM weather_readings wr
+    WHERE wr.weather_reading_id = NEW.weather_reading_id
+      AND wr.location_id = NEW.location_id;
+
+    IF v_count = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT =
+            'Weather reading does not belong to the specified location';
+    END IF;
+END //
+
+DELIMITER ;
+
 
 -- -----------------------------------------------------------------------------
 --  A stored procedure, so students can see the API call one.
