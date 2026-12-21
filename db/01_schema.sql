@@ -60,11 +60,28 @@ CREATE TABLE IF NOT EXISTS locations (
     provider_place_id  VARCHAR(100)   NULL,
     manager_user_id    INT            NULL,
     is_active          TINYINT(1)     NOT NULL DEFAULT 1,
+
     PRIMARY KEY (location_id),
+
     KEY ix_locations_manager (manager_user_id),
+
     CONSTRAINT fk_locations_manager
-        FOREIGN KEY (manager_user_id) REFERENCES users (user_id)
+        FOREIGN KEY (manager_user_id) REFERENCES users (user_id),
+
+    CONSTRAINT chk_location_latitude
+        CHECK (latitude BETWEEN -90 AND 90),
+
+    CONSTRAINT chk_location_longitude
+        CHECK (longitude BETWEEN -180 AND 180)
+
 ) ENGINE = InnoDB;
+
+
+
+
+
+
+
 
 -- ------------------------------ storage_rooms --------------------------------
 CREATE TABLE IF NOT EXISTS storage_rooms (
