@@ -12,6 +12,18 @@ public class CreateProductRequest
     [StringLength(100)]
     public string ProductName { get; set; } = string.Empty;
 
+        /// <summary>
+    /// Unit used to measure the product, e.g. Bag, Box or Carton.
+    /// </summary>
+    [Required]
+    [StringLength(50)]
+    public string UnitOfMeasure { get; set; } = string.Empty;
+
+
+
+
+
+
     /// <summary>
     /// Weight of one unit in kg. Required, greater than zero.
     /// </summary>
