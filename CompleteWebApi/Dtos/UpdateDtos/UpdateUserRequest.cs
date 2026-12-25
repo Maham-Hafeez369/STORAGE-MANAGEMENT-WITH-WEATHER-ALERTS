@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.UpdateDtos;
 
 /// <summary>Update a user. Role and password are changed separately.</summary>
 public class UpdateUserRequest

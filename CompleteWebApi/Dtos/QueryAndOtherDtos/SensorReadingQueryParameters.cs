@@ -1,4 +1,5 @@
 /// <summary>Filters for reading history.</summary>
+namespace CompleteWebApi.Dtos.QueryAndOtherDtos;
 public class SensorReadingQueryParameters : PagedQuery
 {
     /// <summary>Only this sensor.</summary>

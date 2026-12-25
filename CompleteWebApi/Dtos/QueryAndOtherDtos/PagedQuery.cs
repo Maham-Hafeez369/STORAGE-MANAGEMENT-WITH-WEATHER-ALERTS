@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
+namespace CompleteWebApi.Dtos.QueryAndOtherDtos;
 /// <summary>Paging shared by every list endpoint.</summary>
 public class PagedQuery
 {

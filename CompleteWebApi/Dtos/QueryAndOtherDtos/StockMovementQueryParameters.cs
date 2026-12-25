@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
+namespace CompleteWebApi.Dtos.QueryAndOtherDtos;
 /// <summary>Filters for movement history.</summary>
 public class StockMovementQueryParameters : PagedQuery
 {

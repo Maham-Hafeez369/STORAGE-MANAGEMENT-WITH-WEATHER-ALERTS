@@ -1,4 +1,5 @@
 /// <summary>Space used and free in a room.</summary>
+namespace CompleteWebApi.Dtos.ResponseDtos;
 public class RoomSpaceResponse
 {
     /// <summary>ID of the room.</summary>

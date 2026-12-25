@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
+namespace CompleteWebApi.Dtos.RequestDtos;
 /// <summary>Assign an operator to a room.</summary>
 public class AssignOperatorRequest
 {

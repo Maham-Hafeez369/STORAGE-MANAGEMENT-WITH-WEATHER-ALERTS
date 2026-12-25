@@ -1,4 +1,5 @@
 /// <summary>Returned after a successful login.</summary>
+namespace CompleteWebApi.Dtos.ResponseDtos;
 public class LoginResponse
 {
     /// <summary>JWT access token.</summary>

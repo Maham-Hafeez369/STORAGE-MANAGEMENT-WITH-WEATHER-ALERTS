@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.UpdateDtos;
 
 /// <summary>Update a location.</summary>
 public class UpdateLocationRequest

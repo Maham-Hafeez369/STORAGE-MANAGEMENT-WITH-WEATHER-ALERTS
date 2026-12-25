@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.RequestDtos;
 
 /// <summary>
 /// Data received from the frontend when creating a location.

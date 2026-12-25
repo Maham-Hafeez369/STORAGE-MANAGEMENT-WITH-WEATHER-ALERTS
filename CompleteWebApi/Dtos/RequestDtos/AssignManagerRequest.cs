@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.RequestDtos;
 
 /// <summary>Assign a manager to a location.</summary>
 public class AssignManagerRequest

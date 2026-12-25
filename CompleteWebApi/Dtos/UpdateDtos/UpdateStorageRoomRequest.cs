@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.UpdateDtos;
 
 /// <summary>Update a room. The room cannot be moved to another location.</summary>
 public class UpdateStorageRoomRequest

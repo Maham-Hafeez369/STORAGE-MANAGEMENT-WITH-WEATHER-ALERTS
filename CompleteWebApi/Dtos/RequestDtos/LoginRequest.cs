@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.RequestDtos;
 
 /// <summary>Body of POST /api/auth/login.</summary>
 public class LoginRequest

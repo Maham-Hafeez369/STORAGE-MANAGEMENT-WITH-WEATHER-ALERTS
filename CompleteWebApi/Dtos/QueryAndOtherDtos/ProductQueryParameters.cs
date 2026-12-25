@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.QueryAndOtherDtos;
 
 /// <summary>Filters for the product list.</summary>
 public class ProductQueryParameters : PagedQuery

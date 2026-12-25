@@ -1,6 +1,7 @@
 /// <summary>
 /// Represents the user data returned by the backend to the frontend.
 /// </summary>
+namespace CompleteWebApi.Dtos.ResponseDtos;
 public class UserResponse
 {
     /// <summary>

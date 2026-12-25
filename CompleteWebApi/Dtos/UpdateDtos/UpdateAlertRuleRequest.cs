@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 
 /// <summary>Update an alert rule. The condition type is fixed.</summary>
+namespace CompleteWebApi.Dtos.UpdateDtos;
 public class UpdateAlertRuleRequest
 {
     /// <summary>Unique rule name.</summary>

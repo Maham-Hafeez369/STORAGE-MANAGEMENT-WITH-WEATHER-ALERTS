@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
+namespace CompleteWebApi.Dtos.QueryAndOtherDtos;
 /// <summary>Filters for the alert list.</summary>
 public class AlertQueryParameters : PagedQuery
 {

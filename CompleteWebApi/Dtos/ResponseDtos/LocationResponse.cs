@@ -1,6 +1,7 @@
 /// <summary>
 /// Represents the location data returned by the backend to the frontend.
 /// </summary>
+namespace CompleteWebApi.Dtos.ResponseDtos;
 public class LocationResponse
 {
     /// <summary>

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+namespace CompleteWebApi.Dtos.QueryAndOtherDtos;
 
 /// <summary>Filters for the room list.</summary>
 public class RoomQueryParameters : PagedQuery

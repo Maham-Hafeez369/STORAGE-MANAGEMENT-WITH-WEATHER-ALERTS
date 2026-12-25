@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-
+namespace CompleteWebApi.Dtos.RequestDtos;
 /// <summary>
 /// Data received when creating a sensor.
 /// </summary>
