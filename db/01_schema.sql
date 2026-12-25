@@ -88,8 +88,8 @@ CREATE TABLE IF NOT EXISTS storage_rooms (
     room_name           VARCHAR(100)   NOT NULL,
     capacity_kg         DECIMAL(12,2)  NOT NULL,
     capacity_m3         DECIMAL(12,2)  NOT NULL,
-    occupied_kg         DECIMAL(12,2)  NOT NULL,
-    occupied_m3         DECIMAL(12,2)  NOT NULL,
+    occupied_kg         DECIMAL(12,2)  NOT NULL DEFAULT 0,
+    occupied_m3         DECIMAL(12,2)  NOT NULL DEFAULT 0,
     operational_status  VARCHAR(20)    NOT NULL DEFAULT 'OPERATIONAL',
     is_active           BOOLEAN     NOT NULL DEFAULT 1,
     operator_id          INT            NULL,
@@ -162,7 +162,7 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
 
 
 
----------trigger to validate sensor reading and sensot type compatibilty-------
+-- -------trigger to validate sensor reading and sensot type compatibilty-------
 DELIMITER //
 
 CREATE TRIGGER trg_sensor_reading_before_insert
@@ -209,7 +209,7 @@ DELIMITER ;
 
 
 
----------trigger to validate sensor reading and sensot type compatibilty-------
+-- -------trigger to validate sensor reading and sensot type compatibilty-------
 DELIMITER //
 
 CREATE TRIGGER trg_sensor_reading_before_update
@@ -514,7 +514,6 @@ CREATE PROCEDURE sp_room_stock(IN p_room_id INT)
 BEGIN
     SELECT  p.product_id,
             p.product_name,
-            p.unit_of_measure,
             SUM(CASE WHEN m.direction = 'IN' THEN m.quantity ELSE -m.quantity END)
                 AS current_quantity,
             SUM(CASE WHEN m.direction = 'IN' THEN m.quantity ELSE -m.quantity END)
@@ -524,7 +523,7 @@ BEGIN
     FROM    stock_movements m
     JOIN    products p ON p.product_id = m.product_id
     WHERE   m.room_id = p_room_id
-    GROUP BY p.product_id, p.product_name, p.unit_of_measure,
+    GROUP BY p.product_id, p.product_name,
              p.unit_weight_kg, p.unit_volume_m3
     HAVING  current_quantity > 0
     ORDER BY p.product_name;
