@@ -9,6 +9,7 @@ using CompleteWebApi.Repository.Interfaces;
 using CompleteWebApi.Repository.Implementation;
 using CompleteWebApi.Services.Interfaces;
 using CompleteWebApi.Services.Implementation;
+using Microsoft.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 
 // Configure Dapper column-to-property mapping
@@ -16,7 +17,31 @@ DefaultTypeMap.MatchNamesWithUnderscores = true;
 
 // Register services
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// Configure Swagger to support JWT Bearer authentication.
+builder.Services.AddSwaggerGen(options =>
+{
+    // Define the Bearer authentication scheme.
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+
+        // Explain how to provide the JWT in Swagger.
+        Description = "Enter your JWT token."
+    });
+
+    // Tell Swagger to include the Bearer token in requests.
+    // The empty scope list is correct for JWT Bearer authentication.
+    options.AddSecurityRequirement(document =>
+        new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+        });
+});
+
 builder.Services.AddControllers();
 builder.Services.AddScoped<IDbConnectionFactory, MySqlConnectionFactory>();
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
