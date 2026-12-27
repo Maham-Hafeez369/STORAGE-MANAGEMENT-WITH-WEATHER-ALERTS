@@ -40,6 +40,7 @@ public class AuthService : IAuthService
         {
             throw new UnauthorizedAccessException(
                 "Invalid email or password.");
+                // will handle in future in exception layer 
         }
 
         // 2. Check whether account is active.
@@ -81,13 +82,24 @@ public class AuthService : IAuthService
 
         // Decode the Base64 secret key retrieved from configuration
         // into its original 32 random bytes.
-        var keyBytes = Convert.FromBase64String(secretKey);
+        
+        byte[] keyBytes;
+
+        try
+        {
+            keyBytes = Convert.FromBase64String(secretKey);
+        }
+        catch (FormatException)
+        {
+            throw new InvalidOperationException(
+                "JWT signing key must contain a valid Base64-encoded value.");
+        }
 
         // Ensure the signing key is at least 256 bits (32 bytes).
         if (keyBytes.Length < 32)
         {
             throw new InvalidOperationException(
-                "JWT signing key must be at least 256 bits.");
+            "JWT signing key must be at least 256 bits.");
         }
 
         // Create a security key using the decoded configuration key.

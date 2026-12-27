@@ -51,10 +51,45 @@ builder.Services.AddScoped<IUserService, UserService>();
 
 
 
+// Read JWT settings from application configuration.
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtAudience = builder.Configuration["Jwt:Audience"];
+
+// Read the same signing key from application configuration.
 var jwtSecretKey = builder.Configuration["Jwt:Key"];
-var keyBytes = Convert.FromBase64String(jwtSecretKey!);
+// Read the token expiration duration from configuration.
+var jwtExpiryMinutes = builder.Configuration.GetValue<int>("Jwt:ExpiryMinutes");
+
+// Check that all required JWT settings are configured.
+if (string.IsNullOrWhiteSpace(jwtIssuer) ||
+    string.IsNullOrWhiteSpace(jwtAudience) ||
+    string.IsNullOrWhiteSpace(jwtSecretKey) ||
+    jwtExpiryMinutes <= 0)
+{
+    throw new InvalidOperationException(
+        "JWT configuration is missing or invalid. Check Issuer, Audience, Key, and ExpiryMinutes.");
+}
+
+// Convert the Base64 signing key into bytes.
+byte[] keyBytes;
+
+try
+{
+    keyBytes = Convert.FromBase64String(jwtSecretKey);
+}
+catch (FormatException)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key must contain a valid Base64-encoded value.");
+}
+
+// Ensure the signing key contains at least 32 bytes (256 bits).
+if (keyBytes.Length < 32)
+{
+    throw new InvalidOperationException(
+        "Jwt:Key must contain at least 32 bytes (256 bits).");
+}
+// Create the key used for validation.
 var securityKey = new SymmetricSecurityKey(keyBytes);
 
 builder.Services
@@ -70,13 +105,16 @@ builder.Services
             ValidAudience = jwtAudience,
 
             ValidateLifetime = true,
-
+            ClockSkew = TimeSpan.Zero, // Reject tokens immediately after expiration.
+            // Enable signature validation.
             ValidateIssuerSigningKey = true,
+            // Supply the trusted key for signature verification.
             IssuerSigningKey = securityKey,
 
             RoleClaimType = ClaimTypes.Role
         };
     });
+
 
 
 var app = builder.Build();
