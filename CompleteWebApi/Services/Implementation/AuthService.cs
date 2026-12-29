@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
 using CompleteWebApi.Exceptions;
+using CompleteWebApi.Mapping;
 
 namespace CompleteWebApi.Services.Implementation;
 
@@ -17,15 +18,18 @@ public class AuthService : IAuthService
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly IConfiguration _configuration;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IUserRepository userRepository,
         IPasswordHasher<User> passwordHasher,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger<AuthService> logger)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _configuration = configuration;
+        _logger = logger;
     }
 
     public async Task<LoginResponse> LoginAsync(
@@ -39,15 +43,22 @@ public class AuthService : IAuthService
 
         if (user == null)
         {
-        throw new UnauthorizedException(
-        "Invalid email or password.");
+            _logger.LogWarning(
+                "Login attempt failed because the user was not found.");
+
+            throw new UnauthorizedException(
+                "Invalid email or password.");
         }
 
         // 2. Check whether account is active.
         if (!user.IsActive)
         {
-        throw new UnauthorizedException(
-        "Your account  is inactive.");
+            _logger.LogWarning(
+                "Login attempt failed because user {UserId} is inactive.",
+                user.UserId);
+
+            throw new UnauthorizedException(
+                "Your account  is inactive.");
         }
 
         // 3. Verify password.
@@ -58,8 +69,12 @@ public class AuthService : IAuthService
 
         if (passwordResult == PasswordVerificationResult.Failed)
         {
-        throw new UnauthorizedException(
-        "Invalid email or password.");
+            _logger.LogWarning(
+                "Login attempt failed because the password was incorrect for user {UserId}.",
+                user.UserId);
+
+            throw new UnauthorizedException(
+                "Invalid email or password.");
         }
 
         // 4. Read JWT settings.
@@ -82,7 +97,7 @@ public class AuthService : IAuthService
 
         // Decode the Base64 secret key retrieved from configuration
         // into its original 32 random bytes.
-        
+
         byte[] keyBytes;
 
         try
@@ -99,7 +114,7 @@ public class AuthService : IAuthService
         if (keyBytes.Length < 32)
         {
             throw new InvalidOperationException(
-            "JWT signing key must be at least 256 bits.");
+                "JWT signing key must be at least 256 bits.");
         }
 
         // Create a security key using the decoded configuration key.
@@ -141,13 +156,10 @@ public class AuthService : IAuthService
         var tokenString = new JwtSecurityTokenHandler()
             .WriteToken(token);
 
-        return new LoginResponse
-        {
-            Token = tokenString,
-            ExpiresAt = expiresAt,
-            UserId = user.UserId,
-            FullName = user.FullName,
-            Role = user.RoleName
-        };
+        _logger.LogInformation(
+            "User {UserId} successfully authenticated.",
+            user.UserId);
+
+        return AuthMapper.ToLoginResponse(user, tokenString, expiresAt);
     }
 }
