@@ -1,9 +1,12 @@
 namespace CompleteWebApi.Exceptions;
 
-public class ConflictException : Exception
+/// <summary>
+/// Exception thrown when an operation conflicts with existing data.
+/// </summary>
+public class ConflictException : AppException
 {
     public ConflictException(string message)
-        : base(message)
+        : base(409, "Conflict", message)
     {
     }
 }

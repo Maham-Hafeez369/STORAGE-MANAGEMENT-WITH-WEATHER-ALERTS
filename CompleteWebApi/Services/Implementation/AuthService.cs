@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
+using CompleteWebApi.Exceptions;
 
 namespace CompleteWebApi.Services.Implementation;
 
@@ -38,16 +39,15 @@ public class AuthService : IAuthService
 
         if (user == null)
         {
-            throw new UnauthorizedAccessException(
-                "Invalid email or password.");
-                // will handle in future in exception layer 
+        throw new UnauthorizedException(
+        "Invalid email or password.");
         }
 
         // 2. Check whether account is active.
         if (!user.IsActive)
         {
-            throw new UnauthorizedAccessException(
-                "Your account is inactive.");
+        throw new UnauthorizedException(
+        "Your account  is inactive.");
         }
 
         // 3. Verify password.
@@ -58,8 +58,8 @@ public class AuthService : IAuthService
 
         if (passwordResult == PasswordVerificationResult.Failed)
         {
-            throw new UnauthorizedAccessException(
-                "Invalid email or password.");
+        throw new UnauthorizedException(
+        "Invalid email or password.");
         }
 
         // 4. Read JWT settings.
