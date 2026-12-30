@@ -45,4 +45,18 @@ public class CreateLocationRequest
     [Required]
     [StringLength(64)]
     public string TimeZoneId { get; set; } = string.Empty;
+
+/// <summary>
+/// Optional Google or other provider place identifier.
+/// </summary>
+[StringLength(100)]
+public string? ProviderPlaceId { get; set; }
+
+/// <summary>
+/// Optional ID of the manager assigned to this location.
+/// </summary>
+[Range(1, int.MaxValue)]
+public int? ManagerId { get; set; }
+
+
 }
