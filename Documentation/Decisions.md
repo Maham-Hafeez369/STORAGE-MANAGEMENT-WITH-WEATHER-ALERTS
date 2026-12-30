@@ -18,3 +18,20 @@ Why do we need both?
 Interface	Implementation	Responsibility
 IAuthService	AuthService	Login and JWT generation
 IUserService	UserService	Creating user accounts
+
+
+
+Imagine someone runs the application for the first time.
+- No Administrator exists → create the initial Administrator.
+- An Administrator already exists → do not create another initial Administrator.
+
+
+
+Exceptions:
+Exception name	                     HTTP status	                                  Usage
+AppException	                     Depends on child	                Base custom exception
+ConflictException	                  409	                            Duplicate account/email
+UnauthorizedException	              401	                    Invalid login or inactive account
+InvalidOperationException	          500	                         Invalid JWT configuration
+FormatException	                      500	                           Invalid Base64 JWT key
+Exception	                          500	                             Any unexpected exception
