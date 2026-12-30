@@ -51,4 +51,20 @@ public class UsersController : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created, response);
     }
+
+[HttpPost("create-managers")]
+[ProducesResponseType(typeof(UserResponse), StatusCodes.Status201Created)]
+[ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+[ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+public async Task<ActionResult<UserResponse>> CreateManager(
+    [FromBody] CreateManagerRequest request,
+    CancellationToken ct)
+{
+    var response = await _userService.CreateManagerAsync(
+        request,
+        ct);
+
+    return StatusCode(StatusCodes.Status201Created, response);
+}
+    
 }

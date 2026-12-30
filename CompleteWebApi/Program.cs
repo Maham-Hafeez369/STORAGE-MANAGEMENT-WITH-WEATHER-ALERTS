@@ -1,6 +1,7 @@
 using Dapper;
 using CompleteWebApi.Data;
 using CompleteWebApi.Models;
+using CompleteWebApi.Dtos.RequestDtos;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;

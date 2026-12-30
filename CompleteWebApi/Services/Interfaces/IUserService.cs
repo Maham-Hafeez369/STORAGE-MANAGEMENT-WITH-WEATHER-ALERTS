@@ -12,4 +12,9 @@ public interface IUserService
     Task<UserResponse> CreateInitialAdminAsync(
         CreateUserRequest request,
         CancellationToken ct = default);
+
+
+    Task<UserResponse> CreateManagerAsync(
+    CreateManagerRequest request,
+    CancellationToken ct = default);
 }

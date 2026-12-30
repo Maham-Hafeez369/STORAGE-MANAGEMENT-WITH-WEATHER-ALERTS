@@ -138,4 +138,86 @@ public class UserRepository : IUserRepository
 
         return exists;
     }
+
+public async Task<User> CreateManagerAsync(
+    User user,
+    CancellationToken ct = default)
+{
+    const string insertUserSql = """
+        INSERT INTO users
+            (full_name, email, password_hash, role_id, is_active)
+        VALUES
+            (@FullName, @Email, @PasswordHash, @RoleId, @IsActive);
+        """;
+
+    const string insertManagerSql = """
+        INSERT INTO manager (manager_id)
+        VALUES (@ManagerId);
+        """;
+
+    const string selectUserSql = """
+        SELECT
+            u.user_id,
+            u.full_name,
+            u.email,
+            u.password_hash,
+            u.role_id,
+            u.is_active,
+            u.created_at,
+            u.updated_at,
+            r.role_name
+        FROM users u
+        INNER JOIN roles r ON r.role_id = u.role_id
+        WHERE u.user_id = @UserId;
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+    using var transaction = db.BeginTransaction();
+
+    try
+    {
+        await db.ExecuteAsync(
+            new CommandDefinition(
+                insertUserSql,
+                user,
+                transaction,
+                cancellationToken: ct));
+
+        // Get the ID generated for the newly inserted user.
+        int userId = await db.ExecuteScalarAsync<int>(
+            new CommandDefinition(
+                "SELECT LAST_INSERT_ID();",
+                transaction: transaction,
+                cancellationToken: ct));
+
+        // Insert the same ID into the manager table.
+        await db.ExecuteAsync(
+            new CommandDefinition(
+                insertManagerSql,
+                new { ManagerId = userId },
+                transaction,
+                cancellationToken: ct));
+
+        var createdManager = await db.QuerySingleAsync<User>(
+            new CommandDefinition(
+                selectUserSql,
+                new { UserId = userId },
+                transaction,
+                cancellationToken: ct));
+
+        transaction.Commit();
+
+        _logger.LogInformation(
+            "Created Manager with User ID {UserId}.",
+            userId);
+
+        return createdManager;
+    }
+    catch
+    {
+        transaction.Rollback();
+        throw;
+    }
+}
+
 }
