@@ -44,4 +44,8 @@ public class LocationResponse
     /// Indicates whether the location is active.
     /// </summary>
     public bool IsActive { get; set; }
+
+    public string? ProviderPlaceId { get; set; }
+
+    public string? ManagerName { get; set; }
 }

@@ -52,7 +52,7 @@ public class UsersController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, response);
     }
 
-[HttpPost("create-managers")]
+[HttpPost("create-manager")]
 [ProducesResponseType(typeof(UserResponse), StatusCodes.Status201Created)]
 [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
 [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
