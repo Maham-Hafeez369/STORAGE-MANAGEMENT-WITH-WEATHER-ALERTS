@@ -16,7 +16,7 @@ namespace CompleteWebApi.Services.Implementation;
 /// coordinates repository operations and returns response DTOs.
 /// It does not execute SQL or handle HTTP responses.
 /// </summary>
-public class UserService : IUserService
+    public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher<User> _passwordHasher;
@@ -37,6 +37,8 @@ public class UserService : IUserService
     /// Creates the first Administrator account.
     /// Prevents creation if an Administrator already exists.
     /// </summary>
+
+
     public async Task<UserResponse> CreateInitialAdminAsync(
         CreateUserRequest request,
         CancellationToken ct = default)
@@ -57,7 +59,22 @@ public class UserService : IUserService
             throw new ConflictException(
                 "An Administrator account already exists.");
         }
+        // Check whether another account already uses this email.
+        var existingUser = await _userRepository.GetByEmailAsync(
+            request.Email,
+            ct);
 
+        if (existingUser != null)
+        {
+            _logger.LogWarning(
+                "Initial Administrator creation failed because the email already exists.");
+
+            throw new ConflictException(
+                "An account with this email already exists.");
+        }
+
+
+        
         // Hash the password before storing it in the database.
         string hashedPassword = _passwordHasher.HashPassword(
             null!,
@@ -87,11 +104,19 @@ public class UserService : IUserService
     public async Task<UserResponse> CreateUserAsync(
         CreateUserRequest request,
         CancellationToken ct = default)
-    {
+{
         // Check whether another account already uses this email.
         var existingUser = await _userRepository.GetByEmailAsync(
             request.Email,
             ct);
+
+
+        if (request.RoleId == null ||
+            request.RoleId < 2 ||
+            request.RoleId > 3)
+        {
+            throw new BadRequestException("Invalid role ID.");
+        }     
 
         if (existingUser != null)
         {
@@ -102,7 +127,9 @@ public class UserService : IUserService
                 "An account with this email already exists.");
         }
 
-        // Hash the password before storing it in the database.
+       
+           
+         // Hash the password before storing it in the database.
         string hashedPassword = _passwordHasher.HashPassword(
             null!,
             request.Password);
@@ -114,8 +141,16 @@ public class UserService : IUserService
             hashedPassword,
             request.RoleId!.Value);
 
+
+        var createdUser = request.RoleId.Value switch
+        {
+            2 => await _userRepository.CreateManagerAsync(user, ct),
+            // 3 => await _userRepository.CreateOperatorAsync(user, ct),
+            _ => throw new BadRequestException("Invalid role ID.")
+        };    
+
         // Save the new user and retrieve the created user.
-        var createdUser = await _userRepository.CreateAsync(user, ct);
+        // var createdUser = await _userRepository.CreateAsync(user, ct);
 
         _logger.LogInformation(
             "User account created with User ID {UserId} and Role ID {RoleId}.",
@@ -124,56 +159,70 @@ public class UserService : IUserService
 
         // Convert the database model into the public API response.
         return UserMapper.ToResponse(createdUser);
-    }
+}
 
 
-
-    public async Task<UserResponse> CreateManagerAsync(
+public async Task<UserResponse> CreateManagerAsync(
     CreateManagerRequest request,
     CancellationToken ct = default)
 {
-    const int managerRoleId = 2;
-
-    // 1. Check whether this email already exists.
-    var existingUser = await _userRepository.GetByEmailAsync(
-        request.Email,
-        ct);
-
-    if (existingUser != null)
+    var userRequest = new CreateUserRequest
     {
-        _logger.LogWarning(
-            "Manager creation failed because the email already exists.");
-
-        throw new ConflictException(
-            "An account with this email already exists.");
-    }
-
-    // 2. Hash the manager's password.
-    string hashedPassword = _passwordHasher.HashPassword(
-        null!,
-        request.Password);
-
-    // 3. Convert the request into a User model.
-    // Role ID 2 is assigned internally.
-    var user = new User
-    {
-        FullName = request.FullName.Trim(),
-        Email = request.Email.Trim(),
-        PasswordHash = hashedPassword,
-        RoleId = managerRoleId,
-        IsActive = true
+        FullName = request.FullName,
+        Email = request.Email,
+        Password = request.Password,
+        RoleId = 2 // Manager role ID
     };
 
-    // 4. Create both User and Manager records transactionally.
-    var createdManager = await _userRepository.CreateManagerAsync(
-        user,
-        ct);
-
-    _logger.LogInformation(
-        "Manager created successfully with User ID {UserId}.",
-        createdManager.UserId);
-
-    // 5. Return the public response.
-    return UserMapper.ToResponse(createdManager);
+    return await CreateUserAsync(userRequest, ct);
 }
+
+//     public async Task<UserResponse> CreateManagerAsync(
+//     CreateManagerRequest request,
+//     CancellationToken ct = default)
+// {
+//     const int managerRoleId = 2;
+
+//     // 1. Check whether this email already exists.
+//     var existingUser = await _userRepository.GetByEmailAsync(
+//         request.Email,
+//         ct);
+
+//     if (existingUser != null)
+//     {
+//         _logger.LogWarning(
+//             "Manager creation failed because the email already exists.");
+
+//         throw new ConflictException(
+//             "An account with this email already exists.");
+//     }
+
+//     // 2. Hash the manager's password.
+//     string hashedPassword = _passwordHasher.HashPassword(
+//         null!,
+//         request.Password);
+
+//     // 3. Convert the request into a User model.
+//     // Role ID 2 is assigned internally.
+//     var user = new User
+//     {
+//         FullName = request.FullName.Trim(),
+//         Email = request.Email.Trim(),
+//         PasswordHash = hashedPassword,
+//         RoleId = managerRoleId,
+//         IsActive = true
+//     };
+
+//     // 4. Create both User and Manager records transactionally.
+//     var createdManager = await _userRepository.CreateManagerAsync(
+//         user,
+//         ct);
+
+//     _logger.LogInformation(
+//         "Manager created successfully with User ID {UserId}.",
+//         createdManager.UserId);
+
+//     // 5. Return the public response.
+//     return UserMapper.ToResponse(createdManager);
+// }
 }
