@@ -184,12 +184,13 @@ private async Task<User> PrepareUserAsync(
             request.RoleId!.Value);
 
 
-        var createdUser = request.RoleId.Value switch
-        {
-            2 => await _userRepository.CreateManagerAsync(user, ct),
-            // 3 => await _userRepository.CreateOperatorAsync(user, ct),
-            _ => throw new BadRequestException("Invalid role ID.")
-        };    
+        // var createdUser = request.RoleId.Value switch
+        // {
+        //     2 => await _userRepository.CreateManagerAsync(user, ct),
+        //     // 3 => await _userRepository.CreateOperatorAsync(user, ct),
+        //     _ => throw new BadRequestException("Invalid role ID.")
+        // };   
+        var createdUser = await _userRepository.CreateAsync(user, ct); 
 
         // Save the new user and retrieve the created user.
         // var createdUser = await _userRepository.CreateAsync(user, ct);
