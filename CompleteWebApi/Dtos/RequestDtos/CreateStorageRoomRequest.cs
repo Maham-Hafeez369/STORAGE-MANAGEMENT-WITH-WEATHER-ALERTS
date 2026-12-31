@@ -33,4 +33,11 @@ public class CreateStorageRoomRequest
     [Required]
     [Range(typeof(decimal), "0.01", "9999999999.99", ParseLimitsInInvariantCulture = true)]
     public decimal? CapacityM3 { get; set; }
+
+
+    /// <summary>
+/// ID of the operator assigned to this room. Optional.
+/// </summary>
+    [Range(1, int.MaxValue)]
+    public int? OperatorId { get; set; }
 }
