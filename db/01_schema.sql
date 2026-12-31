@@ -52,9 +52,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS manager (
     manager_id   INT PRIMARY KEY,
-    location_id  INT,
-    FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE CASCADE,
-    FOREIGN KEY (location_id) REFERENCES locations(location_id) ON DELETE CASCADE
+    FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS operator (
@@ -76,14 +74,10 @@ CREATE TABLE IF NOT EXISTS locations (
     manager_id         INT            NULL,
     is_active          BOOLEAN     NOT NULL DEFAULT 1,
     PRIMARY KEY (location_id),
-    KEY ix_locations_manager (manager_id), 
+    UNIQUE KEY uq_locations_manager (manager_id),
     CONSTRAINT fk_locations_manager FOREIGN KEY (manager_id) REFERENCES manager (manager_id),
     CONSTRAINT CK_Location_Lat CHECK (Latitude  BETWEEN -90  AND 90),
-    CONSTRAINT CK_Location_Lon CHECK (Longitude BETWEEN -180 AND 180),
-    CONSTRAINT unique_manager UNIQUE (manager_id),
-    CONSTRAINT unique_location UNIQUE (city_name)
-
-
+    CONSTRAINT CK_Location_Lon CHECK (Longitude BETWEEN -180 AND 180)
 
 ) ENGINE = InnoDB;
 
@@ -169,6 +163,9 @@ CREATE TABLE IF NOT EXISTS sensor_readings (
 
 
 -- -------trigger to validate sensor reading and sensot type compatibilty-------
+
+DROP TRIGGER IF EXISTS trg_sensor_reading_before_insert;
+
 DELIMITER //
 
 CREATE TRIGGER trg_sensor_reading_before_insert
@@ -216,6 +213,9 @@ DELIMITER ;
 
 
 -- -------trigger to validate sensor reading and sensot type compatibilty-------
+
+DROP TRIGGER IF EXISTS trg_sensor_reading_before_update;
+
 DELIMITER //
 
 CREATE TRIGGER trg_sensor_reading_before_update
@@ -302,6 +302,7 @@ CREATE TABLE IF NOT EXISTS stock_movements (
     CONSTRAINT fk_movements_user FOREIGN KEY (recorded_by_user_id) REFERENCES users (user_id)
 ) ENGINE = InnoDB;
 
+
 -- ----------------------------- weather_readings ------------------------------
 CREATE TABLE IF NOT EXISTS weather_readings (
     weather_reading_id  INT           NOT NULL AUTO_INCREMENT,
@@ -310,11 +311,12 @@ CREATE TABLE IF NOT EXISTS weather_readings (
     fetched_at          DATETIME      NOT NULL,
     temperature         DECIMAL(5,2)  NOT NULL,
     humidity            DECIMAL(5,2)  NOT NULL,
-    reading_type        VARCHAR(10)   NOT NULL,      -- 'OBSERVED' or 'FORECAST'
+    weather_code        INT           NULL,
+    reading_type        VARCHAR(10)   NOT NULL, -- 'OBSERVED' or 'FORECAST'
     PRIMARY KEY (weather_reading_id),
     KEY ix_weather_location_time (location_id, reading_type, applicable_at),
     CONSTRAINT CK_Weather_Type CHECK (reading_type IN ('OBSERVED','FORECAST')),
-    CONSTRAINT CK_Weather_Hum  CHECK (humidity BETWEEN 0 AND 100),
+    CONSTRAINT CK_Weather_Hum CHECK (humidity BETWEEN 0 AND 100),
     CONSTRAINT fk_weather_location FOREIGN KEY (location_id) REFERENCES locations (location_id)
 ) ENGINE = InnoDB;
 
@@ -376,6 +378,9 @@ CREATE TABLE IF NOT EXISTS alerts (
 
 
 
+
+DROP TRIGGER IF EXISTS trg_alert_before_insert;
+
 DELIMITER //
 
 CREATE TRIGGER trg_alert_before_insert
@@ -401,6 +406,9 @@ END //
 
 DELIMITER ;
 
+
+
+DROP TRIGGER IF EXISTS trg_alert_before_update;
 
 DELIMITER //
 
@@ -443,24 +451,41 @@ CREATE TABLE IF NOT EXISTS alert_acknowledgements (
     CONSTRAINT fk_ack_user FOREIGN KEY (user_id) REFERENCES users (user_id)
 ) ENGINE = InnoDB;
 
+
 -- ------------------------------- notifications -------------------------------
 CREATE TABLE IF NOT EXISTS notifications (
     notification_id     INT            NOT NULL AUTO_INCREMENT,
     location_id         INT            NOT NULL,
-    weather_reading_id  INT            NOT NULL,
+    weather_reading_id  INT            NULL,
+    event_type          VARCHAR(30)    NOT NULL,
+    event_scope         VARCHAR(10)    NOT NULL,
     title               VARCHAR(150)   NOT NULL,
     message             VARCHAR(1000)  NOT NULL,
     severity            VARCHAR(10)    NOT NULL,
+    is_active           BOOLEAN        NOT NULL DEFAULT 1,
     created_at          DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    expires_at          DATETIME       NULL,
+    ended_at            DATETIME       NULL,
+
     PRIMARY KEY (notification_id),
+
     KEY ix_notifications_location_time (location_id, created_at),
     KEY ix_notifications_weather (weather_reading_id),
-    CONSTRAINT CK_Notification_Sev CHECK (Severity IN ('INFO','WARNING','CRITICAL')),
-    CONSTRAINT fk_notifications_location FOREIGN KEY (location_id) REFERENCES locations (location_id),
-    CONSTRAINT fk_notifications_weather FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id),
-    CONSTRAINT CK_Notification_Expiry CHECK (expires_at IS NULL OR expires_at >= created_at)
+
+    CONSTRAINT CK_Notification_Sev
+        CHECK (severity IN ('INFO','WARNING','CRITICAL')),
+
+    CONSTRAINT CK_Notification_Scope
+        CHECK (event_scope IN ('CURRENT','FORECAST')),
+
+    CONSTRAINT fk_notifications_location
+        FOREIGN KEY (location_id) REFERENCES locations (location_id),
+
+    CONSTRAINT fk_notifications_weather
+        FOREIGN KEY (weather_reading_id) REFERENCES weather_readings (weather_reading_id)
 ) ENGINE = InnoDB;
+
+
+DROP TRIGGER IF EXISTS trg_notification_before_insert;
 
 DELIMITER //
 
@@ -470,20 +495,28 @@ FOR EACH ROW
 BEGIN
     DECLARE v_count INT;
 
-    SELECT COUNT(*)
-    INTO v_count
-    FROM weather_readings wr
-    WHERE wr.weather_reading_id = NEW.weather_reading_id
-      AND wr.location_id = NEW.location_id;
+    -- Validate the weather reading only when an ID is provided.
+    IF NEW.weather_reading_id IS NOT NULL THEN
 
-    IF v_count = 0 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT =
-            'Weather reading does not belong to the specified location';
+        SELECT COUNT(*)
+        INTO v_count
+        FROM weather_readings wr
+        WHERE wr.weather_reading_id = NEW.weather_reading_id
+          AND wr.location_id = NEW.location_id;
+
+        IF v_count = 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT =
+                'Weather reading does not belong to the specified location';
+        END IF;
+
     END IF;
 END //
 
 DELIMITER ;
+
+
+DROP TRIGGER IF EXISTS trg_notification_before_update;
 
 DELIMITER //
 
@@ -493,21 +526,25 @@ FOR EACH ROW
 BEGIN
     DECLARE v_count INT;
 
-    SELECT COUNT(*)
-    INTO v_count
-    FROM weather_readings wr
-    WHERE wr.weather_reading_id = NEW.weather_reading_id
-      AND wr.location_id = NEW.location_id;
+    -- Validate the weather reading only when an ID is provided.
+    IF NEW.weather_reading_id IS NOT NULL THEN
 
-    IF v_count = 0 THEN
-        SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT =
-            'Weather reading does not belong to the specified location';
+        SELECT COUNT(*)
+        INTO v_count
+        FROM weather_readings wr
+        WHERE wr.weather_reading_id = NEW.weather_reading_id
+          AND wr.location_id = NEW.location_id;
+
+        IF v_count = 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT =
+                'Weather reading does not belong to the specified location';
+        END IF;
+
     END IF;
 END //
 
 DELIMITER ;
-
 
 -- -----------------------------------------------------------------------------
 --  A stored procedure, so students can see the API call one.
