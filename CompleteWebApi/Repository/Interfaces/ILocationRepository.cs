@@ -28,4 +28,6 @@ public interface ILocationRepository
     Task<bool> IsLocationActiveAsync(
     int locationId,
     CancellationToken ct = default);
+    Task<IEnumerable<Location>> GetAllAsync(
+    CancellationToken ct = default);
 }

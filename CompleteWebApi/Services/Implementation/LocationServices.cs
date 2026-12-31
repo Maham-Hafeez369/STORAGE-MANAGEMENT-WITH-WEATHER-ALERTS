@@ -62,4 +62,18 @@ public class LocationService : ILocationService
 
         return LocationMapper.ToResponse(createdLocation);
     }
+
+
+public async Task<IEnumerable<LocationResponse>> GetAllAsync(
+    CancellationToken ct = default)
+{
+    // 1. Retrieve all locations from the repository.
+    var locations = await _locationRepository.GetAllAsync(ct);
+
+    // 2. Convert Location models into response DTOs.
+    return locations.Select(LocationMapper.ToResponse).ToList();
+}
+
+
+
 }

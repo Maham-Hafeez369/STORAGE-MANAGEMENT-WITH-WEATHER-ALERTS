@@ -212,4 +212,31 @@ public async Task<bool> IsLocationActiveAsync(
             new { LocationId = locationId },
             cancellationToken: ct));
 }
+
+public async Task<IEnumerable<Location>> GetAllAsync(
+    CancellationToken ct = default)
+{
+    const string sql = """
+        SELECT
+            location_id AS LocationId,
+            city_name AS CityName,
+            country AS Country,
+            latitude AS Latitude,
+            longitude AS Longitude,
+            time_zone_id AS TimeZoneId,
+            provider_place_id AS ProviderPlaceId,
+            manager_id AS ManagerId,
+            is_active AS IsActive
+        FROM locations
+        ORDER BY location_id;
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+    return await db.QueryAsync<Location>(
+        new CommandDefinition(
+            sql,
+            cancellationToken: ct));
+}
+
 }

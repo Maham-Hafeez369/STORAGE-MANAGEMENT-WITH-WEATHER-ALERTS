@@ -34,4 +34,13 @@ public class LocationsController : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created, response);
     }
+    [HttpGet("get-location-list")]
+    [ProducesResponseType(typeof(IEnumerable<LocationResponse>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<LocationResponse>>> GetAll(
+    CancellationToken ct)
+    {
+        var locations = await _locationService.GetAllAsync(ct);
+
+        return Ok(locations);
+    }
 }

@@ -8,4 +8,6 @@ public interface ILocationService
     Task<LocationResponse> CreateLocationAsync(
         CreateLocationRequest request,
         CancellationToken ct = default);
+Task<IEnumerable<LocationResponse>> GetAllAsync(
+    CancellationToken ct = default);
 }
