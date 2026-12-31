@@ -77,7 +77,11 @@ CREATE TABLE IF NOT EXISTS locations (
     KEY ix_locations_manager (manager_id), 
     CONSTRAINT fk_locations_manager FOREIGN KEY (manager_id) REFERENCES manager (manager_id),
     CONSTRAINT CK_Location_Lat CHECK (Latitude  BETWEEN -90  AND 90),
-    CONSTRAINT CK_Location_Lon CHECK (Longitude BETWEEN -180 AND 180)
+    CONSTRAINT CK_Location_Lon CHECK (Longitude BETWEEN -180 AND 180),
+    CONSTRAINT unique_manager UNIQUE (manager_id),
+    CONSTRAINT unique_location UNIQUE (city_name)
+
+
 
 ) ENGINE = InnoDB;
 
