@@ -204,22 +204,38 @@ private async Task<User> PrepareUserAsync(
         return UserMapper.ToResponse(createdUser);
 }
 
-
 public async Task<UserResponse> CreateManagerAsync(
     CreateManagerRequest request,
     CancellationToken ct = default)
 {
-    var userRequest = new CreateUserRequest
-    {
-        FullName = request.FullName,
-        Email = request.Email,
-        Password = request.Password,
-        RoleId = 2 // Manager role ID
-    };
+    // 1. Validate the requested location.
+    if (!await _locationRepository.LocationExistsAsync(request.LocationId, ct))
+        throw new NotFoundException("Location not found.");
 
-    return await CreateUserAsync(userRequest, ct);
+    if (!await _locationRepository.IsLocationActiveAsync(request.LocationId, ct))
+        throw new ConflictException("The location is inactive.");
+
+    if (await _locationRepository.IsLocationAssignedAsync(request.LocationId, ct))
+        throw new ConflictException("The location already has a manager.");
+
+    // 2. Prepare the manager as a user with role ID 2.
+    var user = await PrepareUserAsync(
+        request.FullName,
+        request.Email,
+        request.Password,
+        2,
+        ct);
+
+    // 3. Create user, manager record, and location assignment
+    //    inside one transaction.
+    var createdUser = await _userRepository.CreateManagerAsync(
+        user,
+        request.LocationId,
+        ct);
+
+    // 4. Return response.
+    return UserMapper.ToResponse(createdUser);
 }
-
 //     public async Task<UserResponse> CreateManagerAsync(
 //     CreateManagerRequest request,
 //     CancellationToken ct = default)
@@ -268,4 +284,20 @@ public async Task<UserResponse> CreateManagerAsync(
 //     // 5. Return the public response.
 //     return UserMapper.ToResponse(createdManager);
 // }
+
+public async Task<IEnumerable<ManagerResponse>> GetAllManagersAsync(
+    CancellationToken ct = default)
+{
+    var managers = await _userRepository.GetAllManagersAsync(ct);
+
+    return managers.Select(manager => new ManagerResponse
+    {
+        ManagerId = manager.ManagerId,
+        FullName = manager.FullName,
+        Email = manager.Email,
+        LocationId = manager.LocationId
+    }).ToList();
+}
+
+
 }

@@ -19,4 +19,7 @@ public interface IUserRepository
     User user,
     int locationId,
     CancellationToken ct = default);
+
+    Task<IEnumerable<Manager>> GetAllManagersAsync(
+    CancellationToken ct = default);
 }

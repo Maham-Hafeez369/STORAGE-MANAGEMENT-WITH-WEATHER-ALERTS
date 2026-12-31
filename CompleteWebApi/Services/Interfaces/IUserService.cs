@@ -17,4 +17,8 @@ public interface IUserService
     Task<UserResponse> CreateManagerAsync(
     CreateManagerRequest request,
     CancellationToken ct = default);
+
+    Task<IEnumerable<ManagerResponse>> GetAllManagersAsync(
+        CancellationToken ct = default);
+
 }

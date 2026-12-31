@@ -265,4 +265,31 @@ public async Task<User> CreateManagerAsync(
     }
 }
 
+
+
+public async Task<IEnumerable<Manager>> GetAllManagersAsync(
+    CancellationToken ct = default)
+{
+    const string sql = """
+        SELECT
+            m.manager_id AS ManagerId,
+            u.full_name AS FullName,
+            u.email AS Email,
+            l.location_id AS LocationId
+        FROM manager m
+        INNER JOIN users u
+            ON u.user_id = m.manager_id
+        LEFT JOIN locations l
+            ON l.manager_id = m.manager_id
+        ORDER BY m.manager_id;
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+    return await db.QueryAsync<Manager>(
+        new CommandDefinition(
+            sql,
+            cancellationToken: ct));
+}
+
 }

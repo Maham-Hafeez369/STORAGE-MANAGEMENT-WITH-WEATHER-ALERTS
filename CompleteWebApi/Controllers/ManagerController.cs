@@ -35,6 +35,19 @@ public class ManagersController : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created, response);
     }
+
+
+    [HttpGet("get-manager-list")]
+    [ProducesResponseType(
+    typeof(IEnumerable<ManagerResponse>),
+    StatusCodes.Status200OK)]
+    public async Task<ActionResult<IEnumerable<ManagerResponse>>> GetAllManagers(
+    CancellationToken ct)
+    {
+        var managers = await _userService.GetAllManagersAsync(ct);
+
+        return Ok(managers);
+    }
 }
 
 
