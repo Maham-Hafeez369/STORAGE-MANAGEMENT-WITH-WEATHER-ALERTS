@@ -1,6 +1,8 @@
 
 using CompleteWebApi.Data;
+using System.Data;
 using CompleteWebApi.Models;
+using CompleteWebApi.Exceptions;
 using CompleteWebApi.Repository.Interfaces;
 using Dapper;
 
@@ -64,49 +66,76 @@ public class UserRepository : IUserRepository
         return user;
     }
 
+
+
+
+private async Task<int> InsertUserAsync(
+    IDbConnection db,
+    User user,
+    IDbTransaction? transaction,
+    CancellationToken ct)
+{
+    const string sql = """
+        INSERT INTO users
+            (full_name, email, password_hash, role_id, is_active)
+        VALUES
+            (@FullName, @Email, @PasswordHash, @RoleId, @IsActive);
+        """;
+
+    await db.ExecuteAsync(
+        new CommandDefinition(
+            sql,
+            user,
+            transaction,
+            cancellationToken: ct));
+
+    return await db.ExecuteScalarAsync<int>(
+        new CommandDefinition(
+            "SELECT LAST_INSERT_ID();",
+            transaction: transaction,
+            cancellationToken: ct));
+}
+
+
+
+
     /// <summary>
     /// Inserts a new user and returns the created user with its role information.
     /// </summary>
-    public async Task<User> CreateAsync(
-        User user,
-        CancellationToken ct = default)
-    {
-        const string sql = """
-            INSERT INTO users
-                (full_name, email, password_hash, role_id, is_active)
-            VALUES
-                (@FullName, @Email, @PasswordHash, @RoleId, @IsActive);
+public async Task<User> CreateAsync(
+    User user,
+    CancellationToken ct = default)
+{
+    const string selectUserSql = """
+        SELECT
+            u.user_id,
+            u.full_name,
+            u.email,
+            u.password_hash,
+            u.role_id,
+            u.is_active,
+            u.created_at,
+            u.updated_at,
+            r.role_name
+        FROM users u
+        INNER JOIN roles r ON r.role_id = u.role_id
+        WHERE u.user_id = @UserId;
+        """;
 
-            SELECT
-                u.user_id,
-                u.full_name,
-                u.email,
-                u.password_hash,
-                u.role_id,
-                u.is_active,
-                u.created_at,
-                u.updated_at,
-                r.role_name
-            FROM users u
-            INNER JOIN roles r ON r.role_id = u.role_id
-            WHERE u.user_id = LAST_INSERT_ID();
-            """;
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
 
-        using var db = await _factory.CreateOpenConnectionAsync(ct);
+    int userId = await InsertUserAsync(
+        db,
+        user,
+        null,
+        ct);
 
-        var createdUser = await db.QuerySingleAsync<User>(
-            new CommandDefinition(
-                sql,
-                user,
-                cancellationToken: ct));
-
-        _logger.LogInformation(
-            "Created user with ID {UserId} and role ID {RoleId}.",
-            createdUser.UserId,
-            createdUser.RoleId);
-
-        return createdUser;
-    }
+    return await db.QuerySingleAsync<User>(
+        new CommandDefinition(
+            selectUserSql,
+            new { UserId = userId },
+            cancellationToken: ct));
+}
 
     /// <summary>
     /// Checks whether at least one user exists with the specified role ID.
@@ -141,18 +170,20 @@ public class UserRepository : IUserRepository
 
 public async Task<User> CreateManagerAsync(
     User user,
+    int locationId,
     CancellationToken ct = default)
 {
-    const string insertUserSql = """
-        INSERT INTO users
-            (full_name, email, password_hash, role_id, is_active)
-        VALUES
-            (@FullName, @Email, @PasswordHash, @RoleId, @IsActive);
-        """;
-
     const string insertManagerSql = """
         INSERT INTO manager (manager_id)
         VALUES (@ManagerId);
+        """;
+
+    const string assignLocationSql = """
+        UPDATE locations
+        SET manager_id = @ManagerId
+        WHERE location_id = @LocationId
+          AND is_active = 1
+          AND manager_id IS NULL;
         """;
 
     const string selectUserSql = """
@@ -176,21 +207,14 @@ public async Task<User> CreateManagerAsync(
 
     try
     {
-        await db.ExecuteAsync(
-            new CommandDefinition(
-                insertUserSql,
-                user,
-                transaction,
-                cancellationToken: ct));
+        // 1. Insert user and retrieve generated ID.
+        int userId = await InsertUserAsync(
+            db,
+            user,
+            transaction,
+            ct);
 
-        // Get the ID generated for the newly inserted user.
-        int userId = await db.ExecuteScalarAsync<int>(
-            new CommandDefinition(
-                "SELECT LAST_INSERT_ID();",
-                transaction: transaction,
-                cancellationToken: ct));
-
-        // Insert the same ID into the manager table.
+        // 2. Create manager record.
         await db.ExecuteAsync(
             new CommandDefinition(
                 insertManagerSql,
@@ -198,6 +222,25 @@ public async Task<User> CreateManagerAsync(
                 transaction,
                 cancellationToken: ct));
 
+        // 3. Assign manager to the selected location.
+        int affectedRows = await db.ExecuteAsync(
+            new CommandDefinition(
+                assignLocationSql,
+                new
+                {
+                    ManagerId = userId,
+                    LocationId = locationId
+                },
+                transaction,
+                cancellationToken: ct));
+
+        if (affectedRows != 1)
+        {
+            throw new ConflictException(
+                "The location is unavailable or already assigned to another manager.");
+        }
+
+        // 4. Retrieve created user.
         var createdManager = await db.QuerySingleAsync<User>(
             new CommandDefinition(
                 selectUserSql,
@@ -205,11 +248,13 @@ public async Task<User> CreateManagerAsync(
                 transaction,
                 cancellationToken: ct));
 
+        // 5. Commit all operations.
         transaction.Commit();
 
         _logger.LogInformation(
-            "Created Manager with User ID {UserId}.",
-            userId);
+            "Manager {UserId} created and assigned to location {LocationId}.",
+            userId,
+            locationId);
 
         return createdManager;
     }

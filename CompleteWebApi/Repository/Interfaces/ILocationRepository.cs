@@ -15,4 +15,17 @@ public interface ILocationRepository
     Task<Location> CreateAsync(
         Location location,
         CancellationToken ct = default);
+
+    Task<bool> LocationExistsAsync(
+    int locationId,
+    CancellationToken ct = default);
+
+    Task<bool> IsLocationAssignedAsync(
+    int locationId,
+    CancellationToken ct = default);
+
+
+    Task<bool> IsLocationActiveAsync(
+    int locationId,
+    CancellationToken ct = default);
 }
