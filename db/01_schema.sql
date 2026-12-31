@@ -52,7 +52,9 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS manager (
     manager_id   INT PRIMARY KEY,
-    FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE CASCADE
+    location_id  INT,
+    FOREIGN KEY (manager_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    FOREIGN KEY (location_id) REFERENCES locations(location_id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS operator (
