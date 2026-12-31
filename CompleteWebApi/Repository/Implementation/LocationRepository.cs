@@ -147,4 +147,69 @@ public class LocationRepository : ILocationRepository
             throw;
         }
     }
+    public async Task<bool> LocationExistsAsync(
+    int locationId,
+    CancellationToken ct = default)
+{
+    const string sql = """
+        SELECT EXISTS (
+            SELECT 1
+            FROM locations
+            WHERE location_id = @LocationId
+        );
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+    return await db.ExecuteScalarAsync<bool>(
+        new CommandDefinition(
+            sql,
+            new { LocationId = locationId },
+            cancellationToken: ct));
+}
+
+
+public async Task<bool> IsLocationAssignedAsync(
+    int locationId,
+    CancellationToken ct = default)
+{
+    const string sql = """
+        SELECT EXISTS (
+            SELECT 1
+            FROM locations
+            WHERE location_id = @LocationId
+              AND manager_id IS NOT NULL
+        );
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+    return await db.ExecuteScalarAsync<bool>(
+        new CommandDefinition(
+            sql,
+            new { LocationId = locationId },
+            cancellationToken: ct));
+}
+
+public async Task<bool> IsLocationActiveAsync(
+    int locationId,
+    CancellationToken ct = default)
+{
+    const string sql = """
+        SELECT EXISTS (
+            SELECT 1
+            FROM locations
+            WHERE location_id = @LocationId
+              AND is_active = 1
+        );
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+    return await db.ExecuteScalarAsync<bool>(
+        new CommandDefinition(
+            sql,
+            new { LocationId = locationId },
+            cancellationToken: ct));
+}
 }

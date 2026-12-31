@@ -17,4 +17,9 @@ public class CreateManagerRequest
     [Required]
     [MinLength(8)]
     public string Password { get; set; } = string.Empty;
+
+
+    [Required]
+    [Range(1, int.MaxValue)]
+    public int LocationId { get; set; }
 }

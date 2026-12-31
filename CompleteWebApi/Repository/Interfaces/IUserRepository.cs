@@ -15,8 +15,8 @@ public interface IUserRepository
     int roleId,
     CancellationToken ct = default);
 
-
     Task<User> CreateManagerAsync(
     User user,
+    int locationId,
     CancellationToken ct = default);
 }

@@ -19,19 +19,61 @@ namespace CompleteWebApi.Services.Implementation;
     public class UserService : IUserService
 {
     private readonly IUserRepository _userRepository;
+    private readonly ILocationRepository _locationRepository;
     private readonly IPasswordHasher<User> _passwordHasher;
     private readonly ILogger<UserService> _logger;
 
     // Dependencies are provided through dependency injection.
     public UserService(
-        IUserRepository userRepository,
-        IPasswordHasher<User> passwordHasher,
-        ILogger<UserService> logger)
+    IUserRepository userRepository,
+    ILocationRepository locationRepository,
+    IPasswordHasher<User> passwordHasher,
+    ILogger<UserService> logger)
+{
+    _userRepository = userRepository;
+    _locationRepository = locationRepository;
+    _passwordHasher = passwordHasher;
+    _logger = logger;
+}
+
+
+private async Task<User> PrepareUserAsync(
+    string fullName,
+    string email,
+    string password,
+    int roleId,
+    CancellationToken ct)
+{
+    // Check for duplicate email.
+    var existingUser = await _userRepository.GetByEmailAsync(
+        email,
+        ct);
+
+    if (existingUser != null)
     {
-        _userRepository = userRepository;
-        _passwordHasher = passwordHasher;
-        _logger = logger;
+        throw new ConflictException(
+            "An account with this email already exists.");
     }
+
+    // Hash password.
+    string hashedPassword = _passwordHasher.HashPassword(
+        null!,
+        password);
+
+    // Prepare user model.
+    return new User
+    {
+        FullName = fullName.Trim(),
+        Email = email.Trim(),
+        PasswordHash = hashedPassword,
+        RoleId = roleId,
+        IsActive = true
+    };
+}
+
+
+
+
 
     /// <summary>
     /// Creates the first Administrator account.
