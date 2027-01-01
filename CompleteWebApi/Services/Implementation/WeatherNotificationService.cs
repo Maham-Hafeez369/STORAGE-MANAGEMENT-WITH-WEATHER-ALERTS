@@ -7,7 +7,6 @@ using CompleteWebApi.Enums;
 
 namespace CompleteWebApi.Services.Implementation;
 
-
 /// <summary>
 /// Coordinates weather event checkers and manages
 /// weather notifications.
@@ -45,7 +44,6 @@ public class WeatherNotificationService : IWeatherNotificationService
         foreach (var checker in _eventCheckers)
         {
             // Each checker checks its own weather condition.
-            // For example:
             // ExtremeHeatEventChecker checks temperature > 40°C.
             // ExtremeColdEventChecker checks temperature < 5°C.
             // StormEventChecker checks WMO weather codes 95, 96, 99.
@@ -53,108 +51,188 @@ public class WeatherNotificationService : IWeatherNotificationService
                 currentReading.Temperature,
                 currentReading.WeatherCode ?? 0);
 
-                
             Console.WriteLine(
-            $"Location: {location.CityName} | " +
-            $"Event: {checker.EventType} | " +
-            $"Triggered: {isTriggered} | " +
-            $"Temperature: {currentReading.Temperature}°C | " +
-            $"Weather Code: {currentReading.WeatherCode}");  
+                $"Location: {location.CityName} | " +
+                $"Event: {checker.EventType} | " +
+                $"Triggered: {isTriggered} | " +
+                $"Temperature: {currentReading.Temperature}°C | " +
+                $"Weather Code: {currentReading.WeatherCode}");
 
-            // Check whether an active CURRENT notification
-            // already exists for this location and event type.
-            var existingNotification =
-                await _notificationRepository.GetActiveAsync(
-                    location.LocationId,
-                    checker.EventType.ToString(),
-                    "CURRENT",
-                    ct);
+            // Check whether at least one forecast hour triggers this event.
+            bool isForecastTriggered = forecasts.Any(forecast =>
+                checker.IsTriggered(
+                    forecast.Temperature,
+                    forecast.WeatherCode));
 
-            if (isTriggered)
+            // -------------------------------------------------
+            // FORECAST NOTIFICATION
+            // -------------------------------------------------
+
+            // Prepare the forecast notification.
+            // This object is created whether the event is triggered or not.
+            var forecastNotification = new Notification
             {
-                // The weather condition is currently occurring.
+                LocationId = location.LocationId,
 
-                if (existingNotification != null)
+                // Forecast data is kept in memory, not saved in the database.
+                WeatherReadingId = null,
+
+                EventType = checker.EventType.ToString(),
+                EventScope = "FORECAST",
+
+                Title = $"Upcoming {checker.EventType} Alert",
+
+                // Generate a message according to the forecast event type.
+                Message = checker.EventType switch
                 {
-                    // An active notification already exists.
-                    // We do not need to create another one.
-                }
-                else
+                    WeatherEventType.ExtremeHeat =>
+                        "Extreme heat is expected within the next 24 hours.",
+
+                    WeatherEventType.ExtremeCold =>
+                        "Extreme cold is expected within the next 24 hours.",
+
+                    WeatherEventType.Storm =>
+                        "Thunderstorm is expected within the next 24 hours.",
+
+                    _ => "A weather event is expected within the next 24 hours."
+                },
+
+                // Select severity according to the event type.
+                Severity = checker.EventType switch
                 {
-                    // No active notification exists.
-                    // Create a new notification for this event.
+                    WeatherEventType.ExtremeHeat =>
+                        NotificationSeverity.CRITICAL.ToString(),
 
-                    var notification = new Notification
-                    {
-                        LocationId = location.LocationId,
+                    WeatherEventType.ExtremeCold =>
+                        NotificationSeverity.WARNING.ToString(),
 
-                        // Current notifications reference the saved
-                        // weather reading that triggered the event.
-                        WeatherReadingId = currentReading.WeatherReadingId,
+                    WeatherEventType.Storm =>
+                        NotificationSeverity.CRITICAL.ToString(),
 
-                        // Convert the enum event type into a string
-                        // because the database column stores VARCHAR.
-                        EventType = checker.EventType.ToString(),
+                    _ => NotificationSeverity.INFO.ToString()
+                },
 
-                        EventScope = "CURRENT",
+                IsActive = true
+            };
 
-                        Title = $"{checker.EventType} Alert",
+            // Manage the forecast notification using the common method.
+            await ManageNotificationAsync(
+                forecastNotification,
+                isForecastTriggered,
+                ct);
 
-                        // Generate a message according to the detected current weather event.
-                         Message = checker.EventType switch
-                            {
-                                WeatherEventType.ExtremeHeat =>
-                                    $"Extreme heat detected. Current temperature is {currentReading.Temperature}°C.",
+            // -------------------------------------------------
+            // CURRENT NOTIFICATION
+            // -------------------------------------------------
 
-                                WeatherEventType.ExtremeCold =>
-                                    $"Extreme cold detected. Current temperature is {currentReading.Temperature}°C.",
+            // Prepare the current notification.
+            // This object is created whether the event is triggered or not.
+            var currentNotification = new Notification
+            {
+                LocationId = location.LocationId,
 
-                                WeatherEventType.Storm =>
-                                    "Thunderstorm detected at this location.",
+                // Current notifications reference the saved weather reading.
+                WeatherReadingId = currentReading.WeatherReadingId,
 
-                                _ => "A weather event has been detected."
-                            },
+                EventType = checker.EventType.ToString(),
+                EventScope = "CURRENT",
 
-                        // Select severity according to the event type.
-                        Severity = checker.EventType switch
-                        {
-                            WeatherEventType.ExtremeHeat =>
-                                NotificationSeverity.CRITICAL.ToString(),
+                Title = $"{checker.EventType} Alert",
 
-                            WeatherEventType.ExtremeCold =>
-                                NotificationSeverity.WARNING.ToString(),
+                // Generate a message according to the current weather event.
+                Message = checker.EventType switch
+                {
+                    WeatherEventType.ExtremeHeat =>
+                        $"Extreme heat detected. Current temperature is {currentReading.Temperature}°C.",
 
-                            WeatherEventType.Storm =>
-                                NotificationSeverity.CRITICAL.ToString(),
+                    WeatherEventType.ExtremeCold =>
+                        $"Extreme cold detected. Current temperature is {currentReading.Temperature}°C.",
 
-                            // Default severity if a new event type
-                            // is introduced without a specific mapping.
-                            _ => NotificationSeverity.INFO.ToString()
-                        },
+                    WeatherEventType.Storm =>
+                        "Thunderstorm detected at this location.",
 
-                        IsActive = true
-                    };
+                    _ => "A weather event has been detected."
+                },
 
-                    await _notificationRepository.CreateAsync(
-                        notification,
-                        ct);
-                }
+                // Select severity according to the event type.
+                Severity = checker.EventType switch
+                {
+                    WeatherEventType.ExtremeHeat =>
+                        NotificationSeverity.CRITICAL.ToString(),
+
+                    WeatherEventType.ExtremeCold =>
+                        NotificationSeverity.WARNING.ToString(),
+
+                    WeatherEventType.Storm =>
+                        NotificationSeverity.CRITICAL.ToString(),
+
+                    _ => NotificationSeverity.INFO.ToString()
+                },
+
+                IsActive = true
+            };
+
+            // Manage the current notification using the common method.
+            await ManageNotificationAsync(
+                currentNotification,
+                isTriggered,
+                ct);
+        }
+    }
+
+    /// <summary>
+    /// Creates, retains, or deactivates a notification
+    /// according to whether the weather event is triggered.
+    /// </summary>
+    private async Task ManageNotificationAsync(
+        Notification notification,
+        bool isTriggered,
+        CancellationToken ct)
+    {
+        // Find an active notification for this location,
+        // event type, and scope.
+        var existingNotification =
+            await _notificationRepository.GetActiveAsync(
+                notification.LocationId,
+                notification.EventType,
+                notification.EventScope,
+                ct);
+
+        if (isTriggered)
+        {
+            if (existingNotification == null)
+            {
+                // CASE 1:
+                // Event is triggered and no active notification exists.
+                // Create a new notification.
+                await _notificationRepository.CreateAsync(
+                    notification,
+                    ct);
             }
             else
             {
-                // The weather condition is no longer occurring.
-
-                if (existingNotification != null)
-                {
-                    // An active notification exists, but its condition
-                    // is no longer triggered.
-                    // Deactivate it and record its ending time.
-                    await _notificationRepository.DeactivateAsync(
-                        existingNotification.NotificationId,
-                        ct);
-                }
-
-                // If no active notification exists, nothing needs to be done.
+                // CASE 2:
+                // Event is triggered and an active notification exists.
+                // Keep the existing notification.
+                // Do not create a duplicate.
+            }
+        }
+        else
+        {
+            if (existingNotification != null)
+            {
+                // CASE 3:
+                // Event is no longer triggered, but an active notification exists.
+                // Deactivate it and record its ending time.
+                await _notificationRepository.DeactivateAsync(
+                    existingNotification.NotificationId,
+                    ct);
+            }
+            else
+            {
+                // CASE 4:
+                // Event is not triggered and no active notification exists.
+                // Nothing needs to be done.
             }
         }
     }
