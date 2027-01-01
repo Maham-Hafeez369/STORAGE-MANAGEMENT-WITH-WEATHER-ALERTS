@@ -4,6 +4,7 @@ using CompleteWebApi.Services.Interfaces;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using CompleteWebApi.Mapping;
+using CompleteWebApi.Models;
 
 namespace CompleteWebApi.Services.Implementation;
 
@@ -57,10 +58,27 @@ public class WeatherBackgroundService : BackgroundService
                 var weatherNotificationService = scope.ServiceProvider
                     .GetRequiredService<IWeatherNotificationService>();    
 
-
                 // Retrieve all active locations from the database.
-                var locations = (await locationRepository
-                     .GetActiveLocationsAsync(stoppingToken)).ToList();
+                var locations = new List<Location>();
+
+                try
+                {
+                    locations = (await locationRepository
+                        .GetActiveLocationsAsync(stoppingToken)).ToList();
+                }
+                catch (OperationCanceledException)
+                    when (stoppingToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Failed to retrieve active locations.");
+
+                    await Task.Delay(TimeSpan.FromMinutes(30), stoppingToken);
+
+                    continue;
+                }
 
 
                 _logger.LogInformation(

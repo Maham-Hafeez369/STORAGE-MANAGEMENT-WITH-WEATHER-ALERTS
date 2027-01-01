@@ -1,7 +1,9 @@
+
 using System.Net.Http.Json;
 using CompleteWebApi.Dtos.WeatherDtos;
 using CompleteWebApi.Services.Interfaces;
 using CompleteWebApi.Mapping;
+using CompleteWebApi.Exceptions;
 
 namespace CompleteWebApi.Services.Implementation;
 
@@ -39,34 +41,81 @@ public class WeatherService : IWeatherService
             $"&timezone={Uri.EscapeDataString(timeZoneId)}";
 
         // Send an HTTP GET request to Open-Meteo.
-        using HttpResponseMessage response = await _httpClient.GetAsync(
-            url,
-            cancellationToken);
+        HttpResponseMessage response;
 
-        // Throw an exception if the API returns an unsuccessful HTTP status.
-        response.EnsureSuccessStatusCode();
-
-        // Read the JSON response and convert it into our C# DTO object.
-        OpenMeteoResponse? weatherData =
-            await response.Content.ReadFromJsonAsync<OpenMeteoResponse>(
-                cancellationToken: cancellationToken);
-
-        // Handle an empty response body.
-        if (weatherData == null)
+        try
         {
-            throw new InvalidOperationException(
-                "Open-Meteo returned an empty weather response.");
+            response = await _httpClient.GetAsync(url, cancellationToken);
+        }
+        catch (OperationCanceledException)
+            when (!cancellationToken.IsCancellationRequested)
+        {
+            // The HTTP request timed out.
+            throw new ExternalApiException(
+                "Open-Meteo request timed out.",
+                503);
+        }
+        catch (HttpRequestException)
+        {
+            // A network or connection failure occurred.
+            throw new ExternalApiException(
+                "Unable to communicate with Open-Meteo.",
+                503);
         }
 
-        // Convert the hourly arrays into individual forecast objects.
-        List<HourlyForecastDto> forecasts =
-            WeatherMapper.MapHourlyForecast(weatherData.Hourly);
-
-        // Combine current weather and mapped forecast into one DTO.
-        return new WeatherDataDto
+        using (response)
         {
-            Current = weatherData.Current,
-            Forecasts = forecasts
-        };
+            // Throw an exception if the API returns an unsuccessful HTTP status.
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new ExternalApiException(
+                    $"Open-Meteo returned HTTP status {(int)response.StatusCode}.");
+            }
+
+            // Read the JSON response and convert it into our C# DTO object.
+
+            OpenMeteoResponse? weatherData;
+
+            try
+            {
+                weatherData = await response.Content.ReadFromJsonAsync<OpenMeteoResponse>(
+                    cancellationToken: cancellationToken);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Open-Meteo returned JSON that could not be converted into our DTO.
+                throw new ExternalApiException(
+                    "Open-Meteo returned an invalid JSON response.");
+            }
+
+            // Handle an empty response body.
+            if (weatherData == null)
+            {
+                throw new ExternalApiException(
+                    "Open-Meteo returned an empty weather response.");
+            }
+
+            // Convert the hourly arrays into individual forecast objects.
+
+            List<HourlyForecastDto> forecasts;
+
+            try
+            {
+                forecasts = WeatherMapper.MapHourlyForecast(weatherData.Hourly);
+            }
+            catch (InvalidOperationException)
+            {
+                // Open-Meteo returned inconsistent hourly forecast data.
+                throw new ExternalApiException(
+                    "Open-Meteo returned inconsistent hourly forecast data.");
+            }
+
+            // Combine current weather and mapped forecast into one DTO.
+            return new WeatherDataDto
+            {
+                Current = weatherData.Current,
+                Forecasts = forecasts
+            };
+        }
     }
 }
