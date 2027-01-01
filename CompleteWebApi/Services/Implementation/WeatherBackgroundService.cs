@@ -53,6 +53,11 @@ public class WeatherBackgroundService : BackgroundService
                     .GetRequiredService<IWeatherReadingRepository>();
 
 
+                // Retrieve the weather notification service from this scope.
+                var weatherNotificationService = scope.ServiceProvider
+                    .GetRequiredService<IWeatherNotificationService>();    
+
+
                 // Retrieve all active locations from the database.
                 var locations = (await locationRepository
                      .GetActiveLocationsAsync(stoppingToken)).ToList();
@@ -84,6 +89,14 @@ public class WeatherBackgroundService : BackgroundService
                         var savedReading = await weatherReadingRepository.CreateAsync(
                             currentReading,
                             stoppingToken);
+
+                        // Check current weather and the next 24 hours of forecasts
+                         // for ExtremeHeat, ExtremeCold, and Storm events.
+                        await weatherNotificationService.ProcessWeatherAsync(
+                                location,
+                                savedReading,
+                                weatherData.Forecasts,
+                                stoppingToken);    
                     }
                     catch (OperationCanceledException)
                         when (stoppingToken.IsCancellationRequested)

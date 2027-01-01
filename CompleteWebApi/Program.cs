@@ -11,6 +11,7 @@ using CompleteWebApi.Repository.Implementation;
 using CompleteWebApi.Services.Interfaces;
 using CompleteWebApi.Services.Implementation;
 using Microsoft.OpenApi;
+using CompleteWebApi.Services.Implementation.WeatherEvents;
 var builder = WebApplication.CreateBuilder(args);
 
 // Configure Dapper column-to-property mapping
@@ -55,7 +56,13 @@ builder.Services.AddHttpClient<IWeatherService, WeatherService>();
 builder.Services.AddScoped<IWeatherReadingRepository, WeatherReadingRepository>();
 // Runs automatic weather monitoring in the background.
 builder.Services.AddHostedService<WeatherBackgroundService>();
-
+builder.Services.AddScoped<IWeatherEventChecker, ExtremeHeatEventChecker>();
+builder.Services.AddScoped<IWeatherEventChecker, ExtremeColdEventChecker>();
+builder.Services.AddScoped<IWeatherEventChecker, StormEventChecker>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+// Register the service that coordinates weather event detection
+// and manages the creation and deactivation of notifications.
+builder.Services.AddScoped<IWeatherNotificationService, WeatherNotificationService>();
 
 // Read JWT settings from application configuration.
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
