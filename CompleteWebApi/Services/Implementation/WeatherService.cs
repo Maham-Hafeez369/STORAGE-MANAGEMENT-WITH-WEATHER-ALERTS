@@ -14,12 +14,22 @@ public class WeatherService : IWeatherService
 {
     // Stores the HttpClient instance provided by dependency injection.
     private readonly HttpClient _httpClient;
+    private readonly string _baseUrl;
 
-    // Constructor injection: .NET provides the HttpClient instance.
-    public WeatherService(HttpClient httpClient)
+    
+    // Constructor injection: .NET provides the HttpClient and configuration.
+    public WeatherService(
+        HttpClient httpClient,
+        IConfiguration configuration)
     {
         _httpClient = httpClient;
+
+        // Read the Open-Meteo base URL from appsettings.json.
+        _baseUrl = configuration["WeatherApi:BaseUrl"]
+            ?? throw new InvalidOperationException(
+                "Weather API BaseUrl is not configured.");
     }
+    
 
     /// <summary>
     /// Retrieves current weather and hourly forecast for a location.
@@ -32,7 +42,7 @@ public class WeatherService : IWeatherService
     {
         // Build the Open-Meteo API URL using the location coordinates.
         string url =
-            $"https://api.open-meteo.com/v1/forecast" +
+            $"{_baseUrl}" +
             $"?latitude={latitude}" +
             $"&longitude={longitude}" +
             $"&current=temperature_2m,relative_humidity_2m,weather_code" +
