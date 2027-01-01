@@ -10,6 +10,8 @@ using CompleteWebApi.Repository.Interfaces;
 using CompleteWebApi.Repository.Implementation;
 using CompleteWebApi.Services.Interfaces;
 using CompleteWebApi.Services.Implementation;
+using CompleteWebApi.Services;
+using CompleteWebApi.Repository;
 using Microsoft.OpenApi;
 var builder = WebApplication.CreateBuilder(args);
 
@@ -55,6 +57,8 @@ builder.Services.AddHttpClient<IWeatherService, WeatherService>();
 builder.Services.AddScoped<IWeatherReadingRepository, WeatherReadingRepository>();
 // Runs automatic weather monitoring in the background.
 builder.Services.AddHostedService<WeatherBackgroundService>();
+builder.Services.AddScoped<IRoomRepository, RoomRepository>();
+builder.Services.AddScoped<IRoomService, RoomService>();
 
 
 // Read JWT settings from application configuration.
