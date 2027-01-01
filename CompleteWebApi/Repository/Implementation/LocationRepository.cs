@@ -239,4 +239,36 @@ public async Task<IEnumerable<Location>> GetAllAsync(
             cancellationToken: ct));
 }
 
+
+
+/// <summary>
+/// Retrieves only active locations for automatic weather monitoring.
+/// </summary>
+public async Task<IEnumerable<Location>> GetActiveLocationsAsync(
+    CancellationToken ct = default)
+{
+    const string sql = """
+        SELECT
+            location_id AS LocationId,
+            city_name AS CityName,
+            country AS Country,
+            latitude AS Latitude,
+            longitude AS Longitude,
+            time_zone_id AS TimeZoneId,
+            provider_place_id AS ProviderPlaceId,
+            manager_id AS ManagerId,
+            is_active AS IsActive
+        FROM locations
+        WHERE is_active = 1
+        ORDER BY location_id;
+        """;
+
+    using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+    return await db.QueryAsync<Location>(
+        new CommandDefinition(
+            sql,
+            cancellationToken: ct));
+}
+
 }

@@ -30,4 +30,7 @@ public interface ILocationRepository
     CancellationToken ct = default);
     Task<IEnumerable<Location>> GetAllAsync(
     CancellationToken ct = default);
+
+    Task<IEnumerable<Location>> GetActiveLocationsAsync(
+    CancellationToken ct = default);
 }

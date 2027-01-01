@@ -51,6 +51,10 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ILocationRepository, LocationRepository>();
 builder.Services.AddScoped<ILocationService, LocationService>();
+builder.Services.AddHttpClient<IWeatherService, WeatherService>();
+builder.Services.AddScoped<IWeatherReadingRepository, WeatherReadingRepository>();
+// Runs automatic weather monitoring in the background.
+builder.Services.AddHostedService<WeatherBackgroundService>();
 
 
 // Read JWT settings from application configuration.
