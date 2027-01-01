@@ -35,3 +35,38 @@ UnauthorizedException	              401	                    Invalid login or ina
 InvalidOperationException	          500	                         Invalid JWT configuration
 FormatException	                      500	                           Invalid Base64 JWT key
 Exception	                          500	                             Any unexpected exception
+
+
+
+
+Event	Condition
+ExtremeHeat	Temperature > 40°C
+ExtremeCold	Temperature < 5°C
+Storm	Weather code is 95, 96, or 99
+
+
+What happens when a current event is triggered?
+We need two operations:
+1. Create notification — when an event is triggered and no active notification exists.
+2. Deactivate notification — when an event is no longer triggered but an active notification exists.
+
+
+- Triggered + no active notification → create.
+- Triggered + existing active notification → keep it active.
+- Not triggered + existing active notification → deactivate.
+
+
+
+
+                  Check event condition
+                          |
+                  Is isTriggered true?
+                    /           \
+                  YES            NO
+                   |              |
+          Active notification?  Active notification?
+              /      \             /      \
+            YES      NO          YES      NO
+             |        |           |        |
+           Keep    Create     Deactivate  Do nothing
+           it      new one    existing

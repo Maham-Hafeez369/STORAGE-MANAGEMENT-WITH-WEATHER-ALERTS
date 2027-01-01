@@ -48,3 +48,18 @@ Open-Meteo Response
                          Keep in memory
                               |
                        Check forecast
+
+
+WeatherBackgroundService
+
+Calls CreateAsync()
+
+IWeatherReadingRepository
+
+Defines the method contract
+
+WeatherReadingRepository
+
+Implements the database insertion using Dapper
+
+MySQL — weather_readings                       
