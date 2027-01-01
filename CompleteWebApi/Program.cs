@@ -10,6 +10,8 @@ using CompleteWebApi.Repository.Interfaces;
 using CompleteWebApi.Repository.Implementation;
 using CompleteWebApi.Services.Interfaces;
 using CompleteWebApi.Services.Implementation;
+using CompleteWebApi.Services;
+using CompleteWebApi.Repository;
 using Microsoft.OpenApi;
 using CompleteWebApi.Services.Implementation.WeatherEvents;
 var builder = WebApplication.CreateBuilder(args);
@@ -63,6 +65,9 @@ builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 // Register the service that coordinates weather event detection
 // and manages the creation and deactivation of notifications.
 builder.Services.AddScoped<IWeatherNotificationService, WeatherNotificationService>();
+builder.Services.AddScoped<IRoomRepository, RoomRepository>();
+builder.Services.AddScoped<IRoomService, RoomService>();
+
 
 // Read JWT settings from application configuration.
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
