@@ -4,7 +4,8 @@ using CompleteWebApi.Models;
 using CompleteWebApi.Dtos.WeatherDtos;
 using CompleteWebApi.Repository.Interfaces;
 using CompleteWebApi.Enums;
-
+using CompleteWebApi.Dtos.ResponseDtos;
+using CompleteWebApi.Mapping;
 namespace CompleteWebApi.Services.Implementation;
 
 /// <summary>
@@ -235,5 +236,21 @@ public class WeatherNotificationService : IWeatherNotificationService
                 // Nothing needs to be done.
             }
         }
+    }
+
+
+        /// <summary>
+    /// Retrieves all currently active weather notifications.
+    /// </summary>
+    /// <summary>
+
+    public async Task<IEnumerable<NotificationResponse>> GetAllActiveAsync(
+        CancellationToken ct = default)
+    {
+        // Retrieve all active notifications from the repository.
+        var notifications = await _notificationRepository.GetAllActiveAsync(ct);
+
+        // Convert notification models into response DTOs.
+        return notifications.Select(NotificationMapper.MapToResponse);
     }
 }

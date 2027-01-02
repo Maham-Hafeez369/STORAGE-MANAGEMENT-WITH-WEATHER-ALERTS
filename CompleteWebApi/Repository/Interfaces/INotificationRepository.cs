@@ -12,6 +12,12 @@ public interface INotificationRepository
     /// Finds an active notification for a specific location,
     /// event type, and event scope.
     /// </summary>
+    /// 
+    /// <summary>
+/// Retrieves all currently active weather notifications.
+/// </summary>
+    Task<IEnumerable<Notification>> GetAllActiveAsync(
+        CancellationToken ct = default);
     Task<Notification?> GetActiveAsync(
         int locationId,
         string eventType,

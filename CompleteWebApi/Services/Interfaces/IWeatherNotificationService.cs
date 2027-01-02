@@ -1,5 +1,6 @@
 using CompleteWebApi.Models;
 using CompleteWebApi.Dtos.WeatherDtos;
+using CompleteWebApi.Dtos.ResponseDtos;
 
 namespace CompleteWebApi.Services.Interfaces;
 
@@ -18,4 +19,12 @@ public interface IWeatherNotificationService
         WeatherReading currentReading,
         IReadOnlyCollection<HourlyForecastDto> forecasts,
         CancellationToken ct = default);
+
+    /// <summary>
+/// Retrieves all currently active weather notifications.
+/// </summary>
+    Task<IEnumerable<NotificationResponse>> GetAllActiveAsync(
+    CancellationToken ct = default);
+
+
 }

@@ -135,4 +135,41 @@ public async Task DeactivateAsync(
             new { NotificationId = notificationId },
             cancellationToken: ct));
 }
+
+
+
+    /// <summary>
+    /// Retrieves all currently active weather notifications.
+    /// </summary>
+public async Task<IEnumerable<Notification>> GetAllActiveAsync(
+        CancellationToken ct = default)
+    {
+        const string sql = """
+            SELECT
+                n.notification_id AS NotificationId,
+                n.location_id AS LocationId,
+                l.city_name AS CityName,
+                n.weather_reading_id AS WeatherReadingId,
+                n.event_type AS EventType,
+                n.event_scope AS EventScope,
+                n.title AS Title,
+                n.message AS Message,
+                n.severity AS Severity,
+                n.is_active AS IsActive,
+                n.created_at AS CreatedAt,
+                n.ended_at AS EndedAt
+            FROM notifications n
+            INNER JOIN locations l
+                ON n.location_id = l.location_id
+            WHERE n.is_active = 1
+            ORDER BY n.created_at DESC;
+            """;
+
+        using var db = await _factory.CreateOpenConnectionAsync(ct);
+
+        return await db.QueryAsync<Notification>(
+            new CommandDefinition(
+                sql,
+                cancellationToken: ct));
+    }
 }
